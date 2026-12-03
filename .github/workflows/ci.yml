@@ -75,7 +75,7 @@ jobs:
           pnpm run build
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --registry=https://registry.npmjs.org
 
       - name: Type check
         run: pnpm run typecheck
