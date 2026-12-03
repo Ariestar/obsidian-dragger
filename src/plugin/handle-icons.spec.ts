@@ -149,6 +149,7 @@ describe('handle icons', () => {
         handle.className = 'md-dragger-handle is-selected';
         const core = handle.appendChild(document.createElement('span'));
         core.className = 'd-handle-core';
-        expect(window.getComputedStyle(core).getPropertyValue('width')).toBe('var(--d-handle-core-size, 10px)');
+        // jsdom 31 resolves the var() fallback; dragging must keep the 10px core instead of the 14px checkbox.
+        expect(window.getComputedStyle(core).getPropertyValue('width')).toBe('10px');
     });
 });
