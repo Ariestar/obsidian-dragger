@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       md-dragger:
-        specifier: ^2.2.1
-        version: 2.2.1(@codemirror/state@6.7.6)(@codemirror/view@6.43.15)
+        specifier: ^3.0.0
+        version: 3.0.0(@codemirror/state@6.7.6)(@codemirror/view@6.43.15)
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.15
@@ -1566,8 +1566,8 @@ packages:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
     engines: {node: '>= 0.4'}
 
-  md-dragger@2.2.1:
-    resolution: {integrity: sha512-lAhIiCxkC9JbnaxBIwE7Dj1UWtwfAWIseG/89MSnt2TE9BQ8t2b4V2B9c8OMKt8EJBmeqXmuOvQdqGTChhvYKA==}
+  md-dragger@3.0.0:
+    resolution: {integrity: sha512-nnB1wmRwh1IyH69cPJeoS+dCYqkvmBjpYniV5VgZdJ/KoMkADKiaR8vQxx/zd56rAecPLHoVODn+BG9/xP/Uag==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@codemirror/state': ^6.0.0
@@ -1959,6 +1959,7 @@ packages:
 
   tldts-core@7.4.20:
     resolution: {integrity: sha512-C630TWXZCZmLq0F2bW4QqwnaaxCQ/svpAqvJwnC4JvgEM5ohhBnGsEzTLSOXcN+xjz+kEaHS5uoWIw2klnqd0A==}
+    deprecated: Partial release, see https://github.com/remusao/tldts/issues/2735. Use >=7.4.22.
 
   tldts@7.4.19:
     resolution: {integrity: sha512-48dH6aSpQnpbzDUc4vIQZ1VjB8tkK+e8c1yx05/SZK+rkssgjEOlxDd/yU8/a4vGYQ9vRgJr9dwMq9TJ0b3X2Q==}
@@ -3826,7 +3827,7 @@ snapshots:
 
   math-intrinsics@1.1.0: {}
 
-  md-dragger@2.2.1(@codemirror/state@6.7.6)(@codemirror/view@6.43.15):
+  md-dragger@3.0.0(@codemirror/state@6.7.6)(@codemirror/view@6.43.15):
     optionalDependencies:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.15
