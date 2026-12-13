@@ -1,6 +1,6 @@
 import { editorInfoField, Notice, setIcon, type App } from 'obsidian';
 import { EditorState, StateField, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { Decoration, Direction, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import {
     HANDLE_CLASS,
     mdDragger,
@@ -39,6 +39,7 @@ import {
 } from '../../shared/dom-selectors';
 
 import { createExternalNoteTargets, type ExternalNoteTargetService } from '../obsidian/external-note-targets';
+import { applyFoldPreservingCommit } from '../obsidian/fold-preserving-commit';
 import { getCodeMirrorView, getCodeMirrorViewForFile, getMarkdownViewAtElement } from '../obsidian/views';
 import { internalLinkpathAtOffset } from '../obsidian/note-drop-target';
 import { nativeBlockSelection } from './native-block-selection';
@@ -75,6 +76,7 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         if (existing) return existing;
         const service = createExternalNoteTargets({
             app: plugin.app,
+            applyLiveEdits: (edits) => applyFoldPreservingCommit(plugin.app, edits),
             sourceFile: () => view.state.field(editorInfoField, false)?.file ?? null,
             source: () => ({
                 doc: view.state.doc,
@@ -230,10 +232,18 @@ function syncHandleGeometry(): Extension {
                 this.view.requestMeasure({
                     key: this,
                     read: (view) => {
-                        const lineLeft = view.dom.querySelector<HTMLElement>('.cm-line')!.getBoundingClientRect().left;
+                        const line = view.dom.querySelector<HTMLElement>('.cm-line')!.getBoundingClientRect();
                         const gutter = view.dom.querySelector<HTMLElement>('.md-dragger-gutter');
-                        const gutterLeft = gutter ? gutter.getBoundingClientRect().left : lineLeft;
-                        const textOffset = Math.max(0, lineLeft - gutterLeft);
+                        const rail = gutter?.getBoundingClientRect();
+                        const rtl = view.textDirection === Direction.RTL;
+                        const textOffset = rail
+                            ? rtl
+                                ? Math.min(0, line.right - rail.right)
+                                : Math.max(0, line.left - rail.left)
+                            : 0;
+                        const handleWidth = gutter
+                            ?.querySelector<HTMLElement>('.md-dragger-handle')
+                            ?.getBoundingClientRect().width;
 
                         const collapseIndicator = view.dom.querySelector<HTMLElement>(
                             '.cm-fold-indicator .collapse-indicator',
@@ -248,11 +258,17 @@ function syncHandleGeometry(): Extension {
                                 : null;
                         return {
                             textOffset,
+                            handleWidth,
                             collapseIndicatorOffset,
                             cardGutterLeft,
                         };
                     },
-                    write: ({ textOffset, collapseIndicatorOffset, cardGutterLeft }, view) => {
+                    write: ({ textOffset, handleWidth, collapseIndicatorOffset, cardGutterLeft }, view) => {
+                        if (handleWidth && handleWidth > 0) {
+                            view.dom.style.setProperty('--d-handle-width', `${handleWidth}px`);
+                        } else {
+                            view.dom.style.removeProperty('--d-handle-width');
+                        }
                         view.dom.style.setProperty('--d-handle-text-offset', `${textOffset}px`);
                         view.dom.style.setProperty('--d-collapse-indicator-offset', `${collapseIndicatorOffset}px`);
                         if (cardGutterLeft === null) {
@@ -383,7 +399,7 @@ function createObsidianHandle(doc: Document, block: GutterBlock): HTMLElement {
 // lives inside the rendered `.cm-table-widget`; its whole DOM is transient,
 // so the check is cheap and is re-evaluated on every render/press.
 function isDraggerView(view: EditorView): boolean {
-    return view.dom.closest('.cm-table-widget') === null;
+    return view.dom.closest('.cm-table-widget, .table-cell-wrapper') === null;
 }
 
 function gestureConfig(plugin: ObsidianDraggerHost) {
