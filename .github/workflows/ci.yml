@@ -37,7 +37,8 @@ jobs:
           const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
           const body = event.pull_request?.body ?? '';
           const refs = [...body.matchAll(/<!--\s*md-dragger-ref:\s*(.*?)\s*-->/g)];
-          if (refs.length > 1 || (body.includes('md-dragger-ref:') && refs.length === 0)) {
+          const markerCount = [...body.matchAll(/md-dragger-ref:/g)].length;
+          if (refs.length > 1 || markerCount !== refs.length) {
             throw new Error('Expected one valid md-dragger-ref comment');
           }
           const ref = refs.length === 1 ? refs[0][1].trim() : 'main';

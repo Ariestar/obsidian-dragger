@@ -3,6 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { editorInfoField } from 'obsidian';
 import {
     detectBlock,
+    parseLine,
     planConvert,
     planDelete,
     selectOne,
@@ -15,6 +16,12 @@ export function convertCurrentBlockType(view: EditorView, conversion: ConvertTo,
     const block = getBlockAt(view, lineNumber);
     if (!block) return false;
 
+    if ('template' in conversion) {
+        const variables = { ...conversion.variables };
+        // The engine reads the variable map by key, so pass only explicit values.
+        Object.setPrototypeOf(variables, null);
+        conversion = { ...conversion, variables };
+    }
     const changes = planConvert({
         doc: view.state.doc,
         block,
@@ -50,17 +57,28 @@ export function deleteCurrentBlock(view: EditorView, lineNumber?: number): boole
 export async function copyBlockLink(view: EditorView, lineNumber?: number): Promise<string | null> {
     const block = getBlockAt(view, lineNumber);
     if (!block) return null;
-    const endLine = view.state.doc.line(block.lines.endLine);
-    const match = endLine.text.match(/(?:^|\s)\^([a-zA-Z0-9-]+)$/);
-    let id: string;
-    let change: { from: number; insert: string } | undefined;
-    if (match) {
-        id = match[1];
-    } else {
-        id = Math.random().toString(36).slice(2, 8);
-        const insert = block.type === BlockType.CodeBlock ? `\n^${id}` : ` ^${id}`;
-        change = { from: endLine.to, insert };
+    const doc = view.state.doc;
+    let endLine = doc.line(block.lines.endLine);
+    if (block.type === BlockType.Blockquote) {
+        const tabSize = view.state.facet(EditorState.tabSize);
+        // Dragger moves individual quote lines, but Obsidian links to the whole quote.
+        while (endLine.number < doc.lines) {
+            const nextLine = doc.line(endLine.number + 1);
+            if (parseLine(nextLine.text, tabSize).quote.depth === 0) break;
+            endLine = nextLine;
+        }
     }
+    const needsBlankLine = [BlockType.Blockquote, BlockType.Callout, BlockType.Table].includes(block.type);
+    const standalone = needsBlankLine || block.type === BlockType.CodeBlock;
+    let followingLine = endLine.number + 1;
+    while (standalone && followingLine <= doc.lines && !doc.line(followingLine).text.trim()) followingLine += 1;
+
+    const existingId = standalone
+        ? (followingLine <= doc.lines ? doc.line(followingLine).text : '').match(/^\^([a-zA-Z0-9-]+)\s*$/)?.[1]
+        : endLine.text.match(/(?:^|\s)\^([a-zA-Z0-9-]+)$/)?.[1];
+    const id = existingId ?? Math.random().toString(36).slice(2, 8);
+    const prefix = needsBlankLine ? '\n\n' : standalone ? '\n' : ' ';
+    const suffix = needsBlankLine && followingLine === endLine.number + 1 && followingLine <= doc.lines ? '\n' : '';
 
     const info = view.state.field(editorInfoField, false);
     let linkText: string;
@@ -75,9 +93,10 @@ export async function copyBlockLink(view: EditorView, lineNumber?: number): Prom
     if (typeof navigator === 'undefined' || !navigator.clipboard) return null;
     try {
         await navigator.clipboard.writeText(linkText);
-        if (change) {
+        if (view.state.doc !== doc) return null;
+        if (!existingId) {
             view.dispatch({
-                changes: change,
+                changes: { from: endLine.to, insert: `${prefix}^${id}${suffix}` },
                 scrollIntoView: false,
             });
         }

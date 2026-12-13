@@ -196,6 +196,12 @@ body:not(.d-dragging) .md-dragger-handle.is-selected .d-handle-core::before {
     transform: rotate(45deg);
 }
 
+.obsidian-dragger-external-target {
+    background-color: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+    outline: 1px solid var(--interactive-accent);
+    border-radius: var(--radius-s, 4px);
+}
+
 .d-handle-core {
     width: var(--d-handle-core-size, 10px);
     height: var(--d-handle-core-size, 10px);

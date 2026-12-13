@@ -1,6 +1,7 @@
 import type { ZhCnStrings } from './zh-cn';
 
 export const en: ZhCnStrings = {
+    partialNoteDrop: 'Blocks were saved to the destination. The source changed during the move and was left intact.',
     // Block menu
     blockMenuParagraph: 'Paragraph',
     blockMenuHeading: 'Heading',
@@ -58,6 +59,7 @@ export const en: ZhCnStrings = {
     customStyleLabelDesc: 'Display name in the handle popup menu',
     customStyleIcon: 'Icon',
     customStyleIconDesc: 'Click the icon button to choose or type an icon identifier',
+    customStyleChooseIcon: 'Choose icon',
     customStyleTemplate: 'Template',
     customStyleTemplateDesc: 'Markdown template containing ${content} and optional ${var} tokens',
     customStyleTemplateRequired: 'The template must contain ${content}.',
@@ -70,6 +72,7 @@ export const en: ZhCnStrings = {
         'Use unique variable names with letters, numbers, underscores or hyphens. The name content is reserved.',
     customStyleLinePrefix: 'Line prefix',
     customStyleLinePrefixDesc: 'Optional prefix applied to each line of content (e.g. "> " for callouts)',
+    customStyleLinePrefixPlaceholder: 'Optional, e.g. "> " for callouts',
     customStyleModalTitleNew: 'New custom block style',
     customStyleModalTitleEdit: 'Edit custom block style',
     customStyleSave: 'Save',

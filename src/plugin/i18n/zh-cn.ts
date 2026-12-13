@@ -1,4 +1,5 @@
 export const zhCn = {
+    partialNoteDrop: '内容块已保存到目标笔记。源笔记在移动期间发生变化，插件未删除其中的内容块。',
     // Block menu
     blockMenuParagraph: '段落',
     blockMenuHeading: '标题',
@@ -57,6 +58,7 @@ export const zhCn = {
     customStyleLabelDesc: '在手柄弹出菜单中显示的名称',
     customStyleIcon: '图标',
     customStyleIconDesc: '点击图标按钮选择或输入图标标识符',
+    customStyleChooseIcon: '选择图标',
     customStyleTemplate: '模板',
     customStyleTemplateDesc: 'Markdown 模板，需包含 ${content}，可选 ${var} 变量',
     customStyleTemplateRequired: '模板必须包含 ${content}。',
@@ -68,6 +70,7 @@ export const zhCn = {
     customStyleInvalidVariables: '变量名称不能重复，只能使用英文字母、数字、下划线或连字符；content 为保留名称。',
     customStyleLinePrefix: '逐行前缀',
     customStyleLinePrefixDesc: '可选，为每行正文附加的前缀（如引用或 Callout 的 > ）',
+    customStyleLinePrefixPlaceholder: '可选，例如标注块的「> 」',
     customStyleModalTitleNew: '新建自定义块样式',
     customStyleModalTitleEdit: '编辑自定义块样式',
     customStyleSave: '保存',

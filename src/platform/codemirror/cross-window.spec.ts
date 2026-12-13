@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { App } from 'obsidian';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import { dragHandleExtension, type ObsidianDraggerHost } from './obsidian-dragge
 // covers the host's part.
 
 const host: ObsidianDraggerHost = {
+    app: { workspace: { getLeavesOfType: () => [] } } as unknown as App,
     settings: {
         ...DEFAULT_SETTINGS,
         enableMultiLineSelection: true,

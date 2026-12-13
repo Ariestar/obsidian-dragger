@@ -6,18 +6,31 @@ export const mockEditorInfoField = StateField.define<unknown>({
     update: (v) => v,
 });
 
-vi.mock('obsidian', () => ({
-    editorInfoField: mockEditorInfoField,
-    Platform: {
-        isMobile: false,
-        isMobileApp: false,
-        isPhone: false,
-        isTablet: false,
-        isDesktop: true,
-        isDesktopApp: true,
-    },
-    setIcon: (el: HTMLElement, iconId: string) => el.setAttribute('data-icon', iconId),
-}));
+vi.mock('obsidian', () => {
+    class TFile {
+        path = '';
+        name = '';
+        basename = '';
+        extension = '';
+        parent = null;
+        vault = null;
+        stat = { ctime: 0, mtime: 0, size: 0 };
+    }
+
+    return {
+        TFile,
+        editorInfoField: mockEditorInfoField,
+        Platform: {
+            isMobile: false,
+            isMobileApp: false,
+            isPhone: false,
+            isTablet: false,
+            isDesktop: true,
+            isDesktopApp: true,
+        },
+        setIcon: (el: HTMLElement, iconId: string) => el.setAttribute('data-icon', iconId),
+    };
+});
 
 if (typeof window !== 'undefined') {
     Object.defineProperty(window, 'activeWindow', {

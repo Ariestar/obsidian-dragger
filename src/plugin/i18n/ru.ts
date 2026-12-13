@@ -1,6 +1,8 @@
 import type { ZhCnStrings } from './zh-cn';
 
 export const ru: ZhCnStrings = {
+    partialNoteDrop:
+        'Блоки сохранены в целевой заметке. Исходная заметка изменилась во время переноса и осталась нетронутой.',
     // Block menu
     blockMenuParagraph: 'Абзац',
     blockMenuHeading: 'Заголовок',
@@ -58,6 +60,7 @@ export const ru: ZhCnStrings = {
     customStyleLabelDesc: 'Отображаемое имя в меню маркера',
     customStyleIcon: 'Иконка',
     customStyleIconDesc: 'Нажмите кнопку иконки, чтобы выбрать, или введите идентификатор',
+    customStyleChooseIcon: 'Выбрать иконку',
     customStyleTemplate: 'Шаблон',
     customStyleTemplateDesc: 'Шаблон Markdown с ${content} и переменными ${var}',
     customStyleTemplateRequired: 'Шаблон должен содержать ${content}.',
@@ -70,6 +73,7 @@ export const ru: ZhCnStrings = {
         'Имена переменных должны быть уникальными и содержать только латинские буквы, цифры, подчёркивания или дефисы. Имя content зарезервировано.',
     customStyleLinePrefix: 'Префикс строк',
     customStyleLinePrefixDesc: 'Необязательный префикс для каждой строки (например, "> " для callout)',
+    customStyleLinePrefixPlaceholder: 'Необязательно, например «> » для выносок',
     customStyleModalTitleNew: 'Новый стиль блока',
     customStyleModalTitleEdit: 'Редактировать стиль блока',
     customStyleSave: 'Сохранить',

@@ -119,7 +119,7 @@ class CustomBlockStyleModal extends Modal {
 
         iconSetting.addExtraButton((btn) => {
             btn.setIcon(this.style.icon)
-                .setTooltip('Choose icon')
+                .setTooltip(i.customStyleChooseIcon)
                 .onClick(() => {
                     new IconSuggestModal(this.app, (chosenIcon) => {
                         this.style.icon = chosenIcon;
@@ -195,7 +195,7 @@ class CustomBlockStyleModal extends Modal {
             .setDesc(i.customStyleLinePrefixDesc)
             .addText((text) =>
                 text
-                    .setPlaceholder('(Optional, e.g. "> " for callouts)')
+                    .setPlaceholder(i.customStyleLinePrefixPlaceholder)
                     .setValue(this.style.linePrefix ?? '')
                     .onChange((val) => {
                         this.style.linePrefix = val.length > 0 ? val : undefined;

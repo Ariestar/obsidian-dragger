@@ -12,6 +12,21 @@ import {
 } from './block-type-commands';
 
 describe('block type conversion', () => {
+    it('interpolates only explicitly defined custom template variables', () => {
+        const view = createMutableView('alpha', 0);
+        const variables: Record<string, string> = Object.assign(Object.create({ label: 'inherited' }), {
+            title: 'Title',
+        });
+
+        const changed = convertCurrentBlockType(view, {
+            template: '${title}: ${content}${label}${constructor}',
+            variables,
+        });
+
+        expect(changed).toBe(true);
+        expect(view.state.doc.toString()).toBe('Title: alpha');
+    });
+
     it('converts the current block to a heading', () => {
         const view = createMutableView('alpha\nbeta', 0);
 
@@ -257,6 +272,53 @@ describe('block type conversion', () => {
         expect(writeText).toHaveBeenCalledWith(link);
         const id = link?.slice(4, -2);
         expect(view.state.doc.toString()).toBe(`\`\`\`ts\nconsole.log(1);\n\`\`\`\n^${id}`);
+    });
+
+    it('reuses the standalone ID when copying the same code block twice', async () => {
+        const view = createMutableView('```ts\nconst value = 1;\n```', 0);
+        mockClipboard();
+
+        const firstLink = await copyBlockLink(view);
+        const textWithId = view.state.doc.toString();
+
+        expect(firstLink).not.toBeNull();
+        expect(await copyBlockLink(view)).toBe(firstLink);
+        expect(view.state.doc.toString()).toBe(textWithId);
+    });
+
+    it.each(['> quote', '> first\n> second', '> [!note] title\n> body', '| Head |\n| --- |\n| Value |'])(
+        'uses a standalone ID for %s and reuses it on the next copy',
+        async (block) => {
+            const view = createMutableView(`${block}\n\nNext paragraph`, 0);
+            mockClipboard();
+
+            const link = await copyBlockLink(view);
+            const id = link?.slice(4, -2);
+
+            expect(link).toMatch(/^\[\[#\^[a-z0-9]{6}\]\]$/);
+            expect(view.state.doc.toString()).toBe(`${block}\n\n^${id}\n\nNext paragraph`);
+            expect(await copyBlockLink(view)).toBe(link);
+            expect(view.state.doc.toString()).toBe(`${block}\n\n^${id}\n\nNext paragraph`);
+        },
+    );
+
+    it('finds a multiline quote’s existing ID from its first line', async () => {
+        const quote = '> first\n> second\n\n^existing';
+        const view = createMutableView(quote, 0);
+        mockClipboard();
+
+        expect(await copyBlockLink(view)).toBe('[[#^existing]]');
+        expect(view.state.doc.toString()).toBe(quote);
+    });
+
+    it('leaves concurrent edits alone when copying a new block link', async () => {
+        const view = createMutableView('alpha\nbeta', 0);
+        mockClipboard().mockImplementation(async () => {
+            view.dispatch({ changes: { from: 0, insert: 'new line\n' } });
+        });
+
+        expect(await copyBlockLink(view)).toBeNull();
+        expect(view.state.doc.toString()).toBe('new line\nalpha\nbeta');
     });
 
     it('cuts the current block text to the clipboard and deletes it', async () => {
