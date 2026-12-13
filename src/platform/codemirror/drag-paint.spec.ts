@@ -90,6 +90,35 @@ describe('platform/codemirror nested table-cell editor', () => {
         wrapper.remove();
     });
 
+    it('ignores presses on a painted handle after attachment to a table-cell wrapper alone', async () => {
+        const wrapper = document.createElement('div');
+        const view = new EditorView({
+            state: EditorState.create({ doc: 'cell text', extensions: dragHandleExtension(mockPlugin()) }),
+            parent: wrapper,
+        });
+        try {
+            // The editor was created before its wrapper identifies it as a cell.
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle');
+            if (!handle) throw new Error('Expected a painted handle before attachment');
+
+            wrapper.className = 'table-cell-wrapper';
+            document.body.appendChild(wrapper);
+            expect(view.dom.closest('.cm-table-widget')).toBeNull();
+            expect(view.dom.contains(handle)).toBe(true);
+
+            // Press immediately, before a render can remove the stale handle.
+            handle.dispatchEvent(pointer('pointerdown', 0, 0));
+            window.dispatchEvent(pointer('pointermove', 0, 0));
+            window.dispatchEvent(pointer('pointermove', 12, 12));
+            await nextFrame();
+            expect(view.dom.querySelectorAll('.cm-line.md-dragger-drag-source')).toHaveLength(0);
+        } finally {
+            window.dispatchEvent(pointer('pointerup', 12, 12));
+            view.destroy();
+            wrapper.remove();
+        }
+    });
+
     it('renders no handle and never starts a drag when constructed inside the table widget', async () => {
         const view = new EditorView({
             state: EditorState.create({ doc: 'cell text', extensions: dragHandleExtension(mockPlugin()) }),
