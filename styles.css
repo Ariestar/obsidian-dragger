@@ -146,11 +146,13 @@ body:not(.d-dragging) .md-dragger-handle.is-selected .d-handle-capsule {
    own — drop the whole rail (and any handle painted before the editor is
    attached; it is constructed detached) so the cell text starts at
    Obsidian's native cell padding. */
-.cm-table-widget .cm-gutters {
+.cm-table-widget .cm-gutters,
+.table-cell-wrapper .cm-gutters {
     display: none;
 }
 
-.cm-table-widget .md-dragger-handle {
+.cm-table-widget .md-dragger-handle,
+.table-cell-wrapper .md-dragger-handle {
     display: none;
 }
 

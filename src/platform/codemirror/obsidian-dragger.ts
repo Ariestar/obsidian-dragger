@@ -383,7 +383,7 @@ function createObsidianHandle(doc: Document, block: GutterBlock): HTMLElement {
 // lives inside the rendered `.cm-table-widget`; its whole DOM is transient,
 // so the check is cheap and is re-evaluated on every render/press.
 function isDraggerView(view: EditorView): boolean {
-    return view.dom.closest('.cm-table-widget') === null;
+    return view.dom.closest('.cm-table-widget, .table-cell-wrapper') === null;
 }
 
 function gestureConfig(plugin: ObsidianDraggerHost) {

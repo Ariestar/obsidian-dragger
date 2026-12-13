@@ -76,6 +76,20 @@ function tableCellEditorParent(): HTMLElement {
 }
 
 describe('platform/codemirror nested table-cell editor', () => {
+    it('suppresses handles in a table cell wrapper without the outer widget class', async () => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'table-cell-wrapper';
+        document.body.appendChild(wrapper);
+        const view = new EditorView({
+            state: EditorState.create({ doc: 'cell text', extensions: dragHandleExtension(mockPlugin()) }),
+            parent: wrapper,
+        });
+        await nextFrame();
+        expect(view.dom.querySelector('.md-dragger-handle')).toBeNull();
+        view.destroy();
+        wrapper.remove();
+    });
+
     it('renders no handle and never starts a drag when constructed inside the table widget', async () => {
         const view = new EditorView({
             state: EditorState.create({ doc: 'cell text', extensions: dragHandleExtension(mockPlugin()) }),
@@ -106,13 +120,13 @@ describe('platform/codemirror nested table-cell editor', () => {
         // from the first attach onward; the per-press re-check must stop a
         // drag that would otherwise start from the painted handle.
         const wrapper = document.createElement('div');
-        wrapper.className = 'table-cell-wrapper';
         const view = new EditorView({
             state: EditorState.create({ doc: 'cell text', extensions: dragHandleExtension(mockPlugin()) }),
             parent: wrapper,
         });
         const widget = document.createElement('div');
         widget.className = 'cm-embed-block cm-table-widget markdown-rendered';
+        wrapper.className = 'table-cell-wrapper';
         widget.appendChild(wrapper);
         document.body.appendChild(widget);
         await nextFrame();
