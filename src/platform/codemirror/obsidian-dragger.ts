@@ -39,6 +39,7 @@ import {
 } from '../../shared/dom-selectors';
 
 import { createExternalNoteTargets, type ExternalNoteTargetService } from '../obsidian/external-note-targets';
+import { applyFoldPreservingCommit } from '../obsidian/fold-preserving-commit';
 import { getCodeMirrorView, getCodeMirrorViewForFile, getMarkdownViewAtElement } from '../obsidian/views';
 import { internalLinkpathAtOffset } from '../obsidian/note-drop-target';
 import { nativeBlockSelection } from './native-block-selection';
@@ -75,6 +76,7 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         if (existing) return existing;
         const service = createExternalNoteTargets({
             app: plugin.app,
+            applyLiveEdits: (edits) => applyFoldPreservingCommit(plugin.app, edits),
             sourceFile: () => view.state.field(editorInfoField, false)?.file ?? null,
             source: () => ({
                 doc: view.state.doc,
