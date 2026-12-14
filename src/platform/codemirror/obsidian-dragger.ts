@@ -247,17 +247,27 @@ function syncHandleGeometry(): Extension {
                             ? collapseIndicator.getBoundingClientRect().width
                             : 0;
 
+                        const handleWidth = gutter
+                            ?.querySelector<HTMLElement>('.md-dragger-handle')
+                            ?.getBoundingClientRect().width;
+
                         const cardGutterLeft =
                             gutter && view.dom.ownerDocument.defaultView?.frameElement != null
                                 ? gutter.getBoundingClientRect().left - view.scrollDOM.getBoundingClientRect().left
                                 : null;
                         return {
                             textOffset,
+                            handleWidth,
                             collapseIndicatorOffset,
                             cardGutterLeft,
                         };
                     },
-                    write: ({ textOffset, collapseIndicatorOffset, cardGutterLeft }, view) => {
+                    write: ({ textOffset, handleWidth, collapseIndicatorOffset, cardGutterLeft }, view) => {
+                        if (handleWidth && handleWidth > 0) {
+                            view.dom.style.setProperty('--d-handle-width', `${handleWidth}px`);
+                        } else {
+                            view.dom.style.removeProperty('--d-handle-width');
+                        }
                         view.dom.style.setProperty('--d-handle-text-offset', `${textOffset}px`);
                         view.dom.style.setProperty('--d-collapse-indicator-offset', `${collapseIndicatorOffset}px`);
                         if (cardGutterLeft === null) {
