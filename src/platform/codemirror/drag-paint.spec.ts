@@ -25,6 +25,8 @@ function mockPlugin(): ObsidianDraggerHost {
         isMobilePlatform: () => false,
         isMobileDragModeEnabled: () => false,
         notifyDragDrop: () => {},
+        notifyPartialDrop: () => {},
+        openBlockMenu: () => {},
         settingsPresenter: { presentIn: () => {} },
     };
 }

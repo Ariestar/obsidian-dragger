@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { EditorState, StateEffect, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import type { App, PluginManifest } from 'obsidian';
+import { Platform, type App, type PluginManifest } from 'obsidian';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DragNDropPlugin from './main';
 
@@ -31,6 +31,7 @@ afterEach(() => {
     views = [];
     plugin?.onunload();
     document.body.replaceChildren();
+    vi.restoreAllMocks();
 });
 
 async function mountedPlugin() {
@@ -38,7 +39,14 @@ async function mountedPlugin() {
         // Apply the registered array as Obsidian's documented API does.
         for (const view of views) view.dispatch({ effects: StateEffect.reconfigure.of(extensions) });
     });
-    const app = { workspace: { updateOptions, on: vi.fn(), onLayoutReady: vi.fn() } } as unknown as App;
+    const app = {
+        workspace: {
+            updateOptions,
+            on: vi.fn(),
+            onLayoutReady: vi.fn(),
+            getLeavesOfType: () => [],
+        },
+    } as unknown as App;
     plugin = new DragNDropPlugin(app, {} as PluginManifest);
     await plugin.onload();
     const register = vi.mocked(plugin.registerEditorExtension);
@@ -90,5 +98,25 @@ describe('live editor settings', () => {
         expect(document.body.style.getPropertyValue('--d-handle-color')).toBe('#123456');
         expect(document.body.getAttribute('data-d-handle-icon')).toBe('square');
         expect(updateOptions).not.toHaveBeenCalled();
+    });
+
+    it('removes the mobile selection lock when long-press drag is disabled', async () => {
+        const platform = Platform as { isMobile: boolean };
+        platform.isMobile = true;
+        try {
+            await mountedPlugin();
+            const remove = vi.spyOn(document, 'removeEventListener');
+            plugin.toggleMobileDragMode();
+            expect(document.body.classList.contains('d-mobile-drag-mode-enabled')).toBe(true);
+
+            plugin.settings.enableMobileTextLongPressDrag = false;
+            await plugin.saveSettings();
+
+            expect(remove).toHaveBeenCalledWith('selectstart', expect.any(Function), true);
+            expect(remove).toHaveBeenCalledWith('selectionchange', expect.any(Function), true);
+            expect(document.body.classList.contains('d-mobile-drag-mode-enabled')).toBe(false);
+        } finally {
+            platform.isMobile = false;
+        }
     });
 });

@@ -106,15 +106,6 @@ if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.setCssStyles) {
     };
 }
 
-// Polyfill Obsidian's setCssProps for jsdom test environment
-if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.setCssProps) {
-    HTMLElement.prototype.setCssProps = function (this: HTMLElement, props: Record<string, string>) {
-        Object.entries(props).forEach(([key, value]) => {
-            this.style.setProperty(key, value);
-        });
-    };
-}
-
 // jsdom does not implement PointerEvent; the adapter code uses it both for
 // event construction and `instanceof` checks, so provide a MouseEvent-based
 // stand-in in DOM test environments (node-only tests have no MouseEvent).

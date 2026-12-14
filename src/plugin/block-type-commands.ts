@@ -3,13 +3,12 @@ import { EditorView } from '@codemirror/view';
 import { editorInfoField } from 'obsidian';
 import {
     detectBlock,
-    parseLine,
+    planBlockLinkAnchor,
     planConvert,
     planDelete,
     selectOne,
     type ConvertTo,
     type Block,
-    BlockType,
 } from 'md-dragger/domain';
 
 export function convertCurrentBlockType(view: EditorView, conversion: ConvertTo, lineNumber?: number): boolean {
@@ -58,27 +57,8 @@ export async function copyBlockLink(view: EditorView, lineNumber?: number): Prom
     const block = getBlockAt(view, lineNumber);
     if (!block) return null;
     const doc = view.state.doc;
-    let endLine = doc.line(block.lines.endLine);
-    if (block.type === BlockType.Blockquote) {
-        const tabSize = view.state.facet(EditorState.tabSize);
-        // Dragger moves individual quote lines, but Obsidian links to the whole quote.
-        while (endLine.number < doc.lines) {
-            const nextLine = doc.line(endLine.number + 1);
-            if (parseLine(nextLine.text, tabSize).quote.depth === 0) break;
-            endLine = nextLine;
-        }
-    }
-    const needsBlankLine = [BlockType.Blockquote, BlockType.Callout, BlockType.Table].includes(block.type);
-    const standalone = needsBlankLine || block.type === BlockType.CodeBlock;
-    let followingLine = endLine.number + 1;
-    while (standalone && followingLine <= doc.lines && !doc.line(followingLine).text.trim()) followingLine += 1;
-
-    const existingId = standalone
-        ? (followingLine <= doc.lines ? doc.line(followingLine).text : '').match(/^\^([a-zA-Z0-9-]+)\s*$/)?.[1]
-        : endLine.text.match(/(?:^|\s)\^([a-zA-Z0-9-]+)$/)?.[1];
-    const id = existingId ?? Math.random().toString(36).slice(2, 8);
-    const prefix = needsBlankLine ? '\n\n' : standalone ? '\n' : ' ';
-    const suffix = needsBlankLine && followingLine === endLine.number + 1 && followingLine <= doc.lines ? '\n' : '';
+    const anchor = planBlockLinkAnchor(doc, block, { tabSize: view.state.facet(EditorState.tabSize) });
+    const id = anchor.existingId ?? Math.random().toString(36).slice(2, 8);
 
     const info = view.state.field(editorInfoField, false);
     let linkText: string;
@@ -94,9 +74,12 @@ export async function copyBlockLink(view: EditorView, lineNumber?: number): Prom
     try {
         await navigator.clipboard.writeText(linkText);
         if (view.state.doc !== doc) return null;
-        if (!existingId) {
+        if (!anchor.existingId) {
             view.dispatch({
-                changes: { from: endLine.to, insert: `${prefix}^${id}${suffix}` },
+                changes: {
+                    from: anchor.insertion.from,
+                    insert: `${anchor.insertion.prefix}^${id}${anchor.insertion.suffix}`,
+                },
                 scrollIntoView: false,
             });
         }

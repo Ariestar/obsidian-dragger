@@ -22,6 +22,15 @@ describe('migrateSettings', () => {
         expect(migrateSettings({ schemaVersion: 16, enableHandleCapsule: false }).enableHandleCapsule).toBe(false);
     });
 
+    it('rejects legacy action IDs at the current schema instead of remapping them', () => {
+        expect(() =>
+            migrateSettings({
+                schemaVersion: 16,
+                blockMenuOrders: { ...DEFAULT_BLOCK_MENU_ORDERS, actions: ['copy-id', 'copy', 'cut', 'delete'] },
+            }),
+        ).toThrow('menu order must contain each item exactly once');
+    });
+
     it('migrates legacy alwaysShowHandles -> handleVisibility', () => {
         expect(migrateSettings({ alwaysShowHandles: true }).handleVisibility).toBe('always');
         expect(migrateSettings({ alwaysShowHandles: false }).handleVisibility).toBe('hover');

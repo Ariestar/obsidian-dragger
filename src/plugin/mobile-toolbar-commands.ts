@@ -1,5 +1,5 @@
 import { type App, type MarkdownView, Platform, type Command } from 'obsidian';
-import type { EditorView } from '@codemirror/view';
+import { getCodeMirrorView } from '../platform/obsidian/views';
 import type { BlockMenuSettings } from './block-menu-items';
 import { openBlockTypeMenu } from './block-type-menu';
 
@@ -18,7 +18,7 @@ export function registerMobileToolbarCommands(plugin: {
             if (!Platform.isMobile) return false;
             const markdownView = plugin.app.workspace.getMostRecentLeaf()?.view;
             if (markdownView?.getViewType() !== 'markdown') return false;
-            const view = ((markdownView as MarkdownView).editor as { cm?: EditorView } | undefined)?.cm;
+            const view = getCodeMirrorView(markdownView as MarkdownView);
             if (!view) return false;
             if (!checking) {
                 openBlockTypeMenu(view, null, plugin.settings);
