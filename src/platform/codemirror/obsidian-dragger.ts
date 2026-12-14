@@ -1,6 +1,6 @@
 import { editorInfoField, Notice, setIcon, type App } from 'obsidian';
 import { EditorState, StateField, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { Decoration, Direction, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import {
     HANDLE_CLASS,
     mdDragger,
@@ -230,10 +230,15 @@ function syncHandleGeometry(): Extension {
                 this.view.requestMeasure({
                     key: this,
                     read: (view) => {
-                        const lineLeft = view.dom.querySelector<HTMLElement>('.cm-line')!.getBoundingClientRect().left;
+                        const line = view.dom.querySelector<HTMLElement>('.cm-line')!.getBoundingClientRect();
                         const gutter = view.dom.querySelector<HTMLElement>('.md-dragger-gutter');
-                        const gutterLeft = gutter ? gutter.getBoundingClientRect().left : lineLeft;
-                        const textOffset = Math.max(0, lineLeft - gutterLeft);
+                        const rail = gutter?.getBoundingClientRect();
+                        const rtl = view.textDirection === Direction.RTL;
+                        const textOffset = rail
+                            ? rtl
+                                ? Math.min(0, line.right - rail.right)
+                                : Math.max(0, line.left - rail.left)
+                            : 0;
 
                         const collapseIndicator = view.dom.querySelector<HTMLElement>(
                             '.cm-fold-indicator .collapse-indicator',
@@ -393,7 +398,7 @@ function createObsidianHandle(doc: Document, block: GutterBlock): HTMLElement {
 // lives inside the rendered `.cm-table-widget`; its whole DOM is transient,
 // so the check is cheap and is re-evaluated on every render/press.
 function isDraggerView(view: EditorView): boolean {
-    return view.dom.closest('.cm-table-widget') === null;
+    return view.dom.closest('.cm-table-widget, .table-cell-wrapper') === null;
 }
 
 function gestureConfig(plugin: ObsidianDraggerHost) {
