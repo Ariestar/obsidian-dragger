@@ -140,6 +140,23 @@ body:not(.d-dragging) .md-dragger-handle.is-selected .d-handle-capsule {
     --d-handle-text-offset: 0px;
 }
 
+/* Logical before is physically right in an RTL editor. Anchor at the
+   gutter edge and mirror the host's measured offset and handle shift. */
+.markdown-source-view.mod-cm6 .cm-editor.d-root-editor:dir(rtl) .cm-gutters-before .md-dragger-gutter {
+    --d-handle-edge-shift: var(--d-collapse-indicator-offset, 0px);
+}
+
+.markdown-source-view.mod-cm6 .cm-editor.d-root-editor:dir(rtl) .cm-gutters-after .md-dragger-gutter {
+    --d-handle-edge-shift: -100%;
+}
+
+.markdown-source-view.mod-cm6 .cm-editor.d-root-editor:dir(rtl) .cm-gutter.md-dragger-gutter .cm-gutterElement > .md-dragger-handle {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translateX(calc(-1 * var(--d-handle-horizontal-offset-px, 0px) + var(--d-handle-text-offset, 0px) + var(--d-handle-edge-shift, 0%)));
+}
+
 /* Obsidian opens a nested CM6 editor inside a focused table cell (Live
    Preview); it inherits this plugin's editor extensions, so the gutter rail
    is re-created there. The cell editor has no line numbers or folds of its

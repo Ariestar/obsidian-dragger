@@ -10,3 +10,10 @@ describe('drag target styles', () => {
         expect(css).toMatch(/\.obsidian-dragger-external-target\s*\{[^}]*var\(--interactive-accent\)/);
     });
 });
+
+describe('gutter layout', () => {
+    it('mirrors the physical handle offset and edge shift in RTL editors', () => {
+        expect(css).toMatch(/:dir\(rtl\) \.cm-gutters-before \.md-dragger-gutter\s*\{[^}]*--d-handle-edge-shift: var/);
+        expect(css).toMatch(/:dir\(rtl\) \.cm-gutters-after \.md-dragger-gutter\s*\{[^}]*--d-handle-edge-shift: -100%/);
+    });
+});
