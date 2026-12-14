@@ -1,4 +1,4 @@
-import { editorInfoField, Notice, setIcon, type App } from 'obsidian';
+import { editorInfoField, setIcon, type App } from 'obsidian';
 import { EditorState, StateField, type Extension } from '@codemirror/state';
 import { Decoration, Direction, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import {
@@ -27,9 +27,6 @@ import {
 } from 'md-dragger/domain';
 import { dragSelectionDoc, dropSeamState, selectionFromOutputs, type PipelineResult } from 'md-dragger/runtime';
 import { autoScroll } from 'md-dragger/runtime/modules';
-import type { BlockMenuSettings } from '../../plugin/block-menu-items';
-import { openBlockTypeMenu } from '../../plugin/block-type-menu';
-import { t } from '../../plugin/i18n';
 import {
     CARD_EDITOR_ATTR,
     DRAGGING_BODY_CLASS,
@@ -37,8 +34,9 @@ import {
     MOBILE_GESTURE_LOCK_CLASS,
     ROOT_EDITOR_CLASS,
 } from '../../shared/dom-selectors';
+import { blockIcon } from '../../shared/block-icons';
 
-import { createExternalNoteTargets, type ExternalNoteTargetService } from '../obsidian/external-note-targets';
+import { ExternalNoteTargets } from '../obsidian/external-note-targets';
 import { applyFoldPreservingCommit } from '../obsidian/fold-preserving-commit';
 import { getCodeMirrorView, getCodeMirrorViewForFile, getMarkdownViewAtElement } from '../obsidian/views';
 import { internalLinkpathAtOffset } from '../obsidian/note-drop-target';
@@ -47,7 +45,7 @@ import { nativeBlockSelection } from './native-block-selection';
 /** Minimal plugin surface used by the editor extension. */
 export type ObsidianDraggerHost = {
     app: App;
-    settings: BlockMenuSettings & {
+    settings: {
         enableMultiLineSelection: boolean;
         mouseRangeSelectLongPressMs: number;
         mobileDragLongPressMs: number;
@@ -58,6 +56,8 @@ export type ObsidianDraggerHost = {
     isMobilePlatform(): boolean;
     isMobileDragModeEnabled(): boolean;
     notifyDragDrop(): void;
+    notifyPartialDrop(): void;
+    openBlockMenu(view: EditorView, event: MouseEvent | PointerEvent, lineNumber: number): void;
     /** Puts the settings' body classes, attributes, and CSS variables on documents hosting Dragger editors. */
     settingsPresenter: { presentIn(doc: Document): void };
 };
@@ -69,12 +69,12 @@ export type ObsidianDraggerHost = {
 const LIST_INDENT_UNIT = 4;
 
 export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
-    const serviceByView = new WeakMap<EditorView, ExternalNoteTargetService>();
-    const services = new Set<ExternalNoteTargetService>();
-    const serviceFor = (view: EditorView): ExternalNoteTargetService => {
+    const serviceByView = new WeakMap<EditorView, ExternalNoteTargets>();
+    const services = new Set<ExternalNoteTargets>();
+    const serviceFor = (view: EditorView): ExternalNoteTargets => {
         const existing = serviceByView.get(view);
         if (existing) return existing;
-        const service = createExternalNoteTargets({
+        const service = new ExternalNoteTargets({
             app: plugin.app,
             applyLiveEdits: (edits) => applyFoldPreservingCommit(plugin.app, edits),
             sourceFile: () => view.state.field(editorInfoField, false)?.file ?? null,
@@ -98,7 +98,7 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
                 };
             },
             onPartialMove: () => {
-                new Notice(t().partialNoteDrop);
+                plugin.notifyPartialDrop();
             },
         });
         serviceByView.set(view, service);
@@ -300,12 +300,12 @@ function syncHandleGeometry(): Extension {
 }
 
 function externalTargetCleanup(
-    serviceFor: (view: EditorView) => ExternalNoteTargetService,
-    services: Set<ExternalNoteTargetService>,
+    serviceFor: (view: EditorView) => ExternalNoteTargets,
+    services: Set<ExternalNoteTargets>,
 ): Extension {
     return ViewPlugin.fromClass(
         class {
-            private readonly service: ExternalNoteTargetService;
+            private readonly service: ExternalNoteTargets;
 
             constructor(view: EditorView) {
                 this.service = serviceFor(view);
@@ -334,50 +334,6 @@ function listIndentStepPx(view: EditorView): number {
     return em * parseFloat(cs.fontSize);
 }
 
-function blockMenuIcon(block: GutterBlock): string {
-    if (block.marker?.kind === 'heading') {
-        return block.marker.level ? `heading-${block.marker.level}` : 'heading';
-    }
-    if (block.marker?.kind === 'list') {
-        if (block.marker.checked !== undefined) return 'list-checks';
-        if (block.marker.markerType === 'ordered') return 'list-ordered';
-        return 'list';
-    }
-    if (block.marker?.kind === 'callout') {
-        return 'message-square';
-    }
-    if (block.marker?.kind === 'fence') {
-        return block.marker.fence === 'math' ? 'sigma' : 'code';
-    }
-    if (block.marker?.kind === 'hr') {
-        return 'minus';
-    }
-    switch (block.type) {
-        case BlockType.Paragraph:
-            return 'pilcrow';
-        case BlockType.Heading:
-            return 'heading';
-        case BlockType.ListItem:
-            return 'list';
-        case BlockType.Blockquote:
-            return 'quote';
-        case BlockType.CodeBlock:
-            return 'code';
-        case BlockType.MathBlock:
-            return 'sigma';
-        case BlockType.Table:
-            return 'table';
-        case BlockType.Callout:
-            return 'message-square';
-        case BlockType.Comment:
-            return 'message-square-dashed';
-        case BlockType.HorizontalRule:
-            return 'minus';
-        default:
-            return 'pilcrow';
-    }
-}
-
 function createObsidianHandle(doc: Document, block: GutterBlock): HTMLElement {
     const handle = doc.win.createDiv();
     handle.className = HANDLE_CLASS;
@@ -386,7 +342,7 @@ function createObsidianHandle(doc: Document, block: GutterBlock): HTMLElement {
     const badge = doc.win.createSpan();
     badge.className = 'd-handle-badge';
     badge.setAttribute('aria-hidden', 'true');
-    setIcon(badge, blockMenuIcon(block));
+    setIcon(badge, blockIcon(block));
     capsule.appendChild(badge);
     const core = doc.win.createSpan();
     core.className = 'd-handle-core';
@@ -710,12 +666,7 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
                         if (press && press.onHandle && typeof startLine === 'number') {
                             const { clientX, clientY } = press.event;
                             window.requestAnimationFrame(() => {
-                                openBlockTypeMenu(
-                                    this.view,
-                                    { clientX, clientY } as PointerEvent,
-                                    plugin.settings,
-                                    startLine,
-                                );
+                                plugin.openBlockMenu(this.view, { clientX, clientY } as PointerEvent, startLine);
                             });
                         }
                     }

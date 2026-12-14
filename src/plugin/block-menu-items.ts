@@ -1,4 +1,5 @@
 import { BlockType, type ConvertTo } from 'md-dragger/domain';
+import { BLOCK_TYPE_ICONS } from '../shared/block-icons';
 import { t, type I18nStrings } from './i18n';
 import type { BlockStyleDefinition } from './block-styles';
 import type { DragNDropSettings } from './settings-types';
@@ -114,6 +115,46 @@ const BUILTIN_OPTIONS: Record<'heading' | 'list' | 'callout', BuiltinOption[]> =
         },
     ],
 };
+export type BlockMenuActionId = 'copy-link' | 'copy' | 'cut' | 'delete';
+export type BlockMenuActionDefinition = {
+    icon: string;
+    labelKey: keyof I18nStrings;
+    failureKey: keyof I18nStrings;
+    settingKey: keyof Pick<
+        DragNDropSettings,
+        'enableActionCopyLink' | 'enableActionCopy' | 'enableActionCut' | 'enableActionDelete'
+    >;
+    warning?: boolean;
+};
+
+export const BLOCK_MENU_ACTIONS: Record<BlockMenuActionId, BlockMenuActionDefinition> = {
+    'copy-link': {
+        icon: 'link',
+        labelKey: 'blockMenuCopyLink',
+        failureKey: 'blockMenuCopyLinkFailed',
+        settingKey: 'enableActionCopyLink',
+    },
+    copy: {
+        icon: 'copy',
+        labelKey: 'blockMenuCopy',
+        failureKey: 'blockMenuCopyFailed',
+        settingKey: 'enableActionCopy',
+    },
+    cut: {
+        icon: 'scissors',
+        labelKey: 'blockMenuCut',
+        failureKey: 'blockMenuCutFailed',
+        settingKey: 'enableActionCut',
+    },
+    delete: {
+        icon: 'trash-2',
+        labelKey: 'blockMenuDelete',
+        failureKey: 'blockMenuDeleteFailed',
+        settingKey: 'enableActionDelete',
+        warning: true,
+    },
+};
+
 export const DEFAULT_BLOCK_MENU_ORDERS = {
     root: [
         'paragraph',
@@ -176,28 +217,43 @@ export function getBlockMenuEntries(settings: BlockMenuSettings): BlockMenuEntry
             id: 'paragraph',
             target: { type: BlockType.Paragraph },
             label: i.blockMenuParagraph,
-            icon: 'pilcrow',
+            icon: BLOCK_TYPE_ICONS[BlockType.Paragraph],
         },
-        heading: { id: 'heading', label: i.blockMenuHeading, icon: 'heading', options: builtinOptions('heading') },
-        list: { id: 'list', label: i.blockMenuList, icon: 'list', options: builtinOptions('list') },
-        quote: { id: 'quote', target: { type: BlockType.Blockquote }, label: i.blockMenuQuote, icon: 'quote' },
+        heading: {
+            id: 'heading',
+            label: i.blockMenuHeading,
+            icon: BLOCK_TYPE_ICONS[BlockType.Heading],
+            options: builtinOptions('heading'),
+        },
+        list: {
+            id: 'list',
+            label: i.blockMenuList,
+            icon: BLOCK_TYPE_ICONS[BlockType.ListItem],
+            options: builtinOptions('list'),
+        },
+        quote: {
+            id: 'quote',
+            target: { type: BlockType.Blockquote },
+            label: i.blockMenuQuote,
+            icon: BLOCK_TYPE_ICONS[BlockType.Blockquote],
+        },
         callout: {
             id: 'callout',
             label: i.blockMenuCallout,
-            icon: 'message-square',
+            icon: BLOCK_TYPE_ICONS[BlockType.Callout],
             options: builtinOptions('callout'),
         },
         'code-block': {
             id: 'code-block',
             target: { type: BlockType.CodeBlock },
             label: i.blockMenuCodeBlock,
-            icon: 'code',
+            icon: BLOCK_TYPE_ICONS[BlockType.CodeBlock],
         },
         'math-block': {
             id: 'math-block',
             target: { type: BlockType.MathBlock },
             label: i.blockMenuMathBlock,
-            icon: 'sigma',
+            icon: BLOCK_TYPE_ICONS[BlockType.MathBlock],
         },
         mermaid: {
             id: 'mermaid',
@@ -209,7 +265,7 @@ export function getBlockMenuEntries(settings: BlockMenuSettings): BlockMenuEntry
             id: 'comment',
             target: { type: BlockType.Comment },
             label: i.blockMenuComment,
-            icon: 'message-square-dashed',
+            icon: BLOCK_TYPE_ICONS[BlockType.Comment],
         },
         custom: {
             id: 'custom',

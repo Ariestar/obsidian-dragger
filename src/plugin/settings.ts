@@ -19,8 +19,14 @@ import {
 import type DragNDropPlugin from './main';
 import type { BlockStyleDefinition } from './block-styles';
 import { t } from './i18n';
-import { NUMERIC_SETTING_RANGES, type DragNDropSettings } from './settings-types';
-import { getBlockMenuEntries, type BlockMenuListId, type BlockTypeConversionOption } from './block-menu-items';
+import { NUMERIC_SETTING_RANGES } from './settings-types';
+import {
+    BLOCK_MENU_ACTIONS,
+    type BlockMenuActionId,
+    getBlockMenuEntries,
+    type BlockMenuListId,
+    type BlockTypeConversionOption,
+} from './block-menu-items';
 
 type SettingDefinitionWithIcon = SettingDefinition & {
     icon?: string;
@@ -379,23 +385,17 @@ export class DragNDropSettingTab extends PluginSettingTab {
                 }
             });
         };
-        const actionDefs: Record<string, { name: string; icon: string; key: keyof DragNDropSettings }> = {
-            'copy-link': { name: i.actionCopyLink, icon: 'link', key: 'enableActionCopyLink' },
-            copy: { name: i.actionCopy, icon: 'copy', key: 'enableActionCopy' },
-            cut: { name: i.actionCut, icon: 'scissors', key: 'enableActionCut' },
-            delete: { name: i.actionDelete, icon: 'trash-2', key: 'enableActionDelete' },
-        };
         const actionRows: SettingGroupItem[] = this.plugin.settings.blockMenuOrders.actions.map((actionId) => {
-            const def = actionDefs[actionId];
+            const def = BLOCK_MENU_ACTIONS[actionId as BlockMenuActionId];
             if (!def) throw new Error(`Dragger: unknown action item "${actionId}"`);
             return {
-                name: def.name,
+                name: i[def.labelKey],
                 icon: def.icon,
                 render: (setting: Setting) => {
                     setMenuItemIcon(setting.settingEl, def.icon);
                     setting.addToggle((toggle) => {
-                        toggle.setValue(Boolean(this.plugin.settings[def.key])).onChange((value) => {
-                            (this.plugin.settings as unknown as Record<string, unknown>)[def.key] = value;
+                        toggle.setValue(Boolean(this.plugin.settings[def.settingKey])).onChange((value) => {
+                            this.plugin.settings[def.settingKey] = value;
                             void this.plugin.saveSettings().catch((error: unknown) => {
                                 console.error('Dragger: failed to save settings', error);
                             });

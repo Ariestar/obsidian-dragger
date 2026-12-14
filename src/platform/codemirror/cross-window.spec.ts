@@ -26,6 +26,8 @@ const host: ObsidianDraggerHost = {
     isMobilePlatform: () => false,
     isMobileDragModeEnabled: () => false,
     notifyDragDrop: () => {},
+    notifyPartialDrop: () => {},
+    openBlockMenu: () => {},
     settingsPresenter: new SettingsPresenter(),
 };
 

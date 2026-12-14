@@ -560,10 +560,10 @@ describe('block menu translations', () => {
         expect(actionsList.heading).toBe(i.headingBlockActions);
         expect(actionsList.onReorder).toBeDefined();
         expect(actionsList.items!.map((item) => item.name)).toEqual([
-            i.actionCopyLink,
-            i.actionCopy,
-            i.actionCut,
-            i.actionDelete,
+            i.blockMenuCopyLink,
+            i.blockMenuCopy,
+            i.blockMenuCut,
+            i.blockMenuDelete,
         ]);
         for (const item of actionsList.items!) {
             expect((item as { icon?: string }).icon).toBeDefined();

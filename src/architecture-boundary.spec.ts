@@ -73,4 +73,15 @@ describe('plugin architecture boundaries', () => {
             .sort();
         expect(files).toEqual(['src/platform/codemirror/obsidian-dragger.ts']);
     });
+
+    it('keeps platform code independent from the plugin layer', () => {
+        const offenders = readProductionFiles()
+            .filter((file) => file.rel.startsWith('src/platform/'))
+            .flatMap((file) =>
+                extractSpecifiers(file.text)
+                    .filter((spec) => spec.includes('/plugin/'))
+                    .map((spec) => `${file.rel} -> ${spec}`),
+            );
+        expect(offenders.sort()).toEqual([]);
+    });
 });

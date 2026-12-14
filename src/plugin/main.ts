@@ -1,11 +1,14 @@
-import { MarkdownView, Platform, Plugin, setIcon } from 'obsidian';
+import { MarkdownView, Notice, Platform, Plugin, setIcon } from 'obsidian';
 import type { Extension } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
 import { dragHandleExtension } from '../platform/codemirror/obsidian-dragger';
 import { DragNDropSettingTab } from './settings';
 import { SettingsPresenter, settingsPresentation } from './settings-presentation';
 import type { DragNDropSettings } from './settings-types';
 import { migrateSettings } from './settings-migrations';
 import { registerMobileToolbarCommands } from './mobile-toolbar-commands';
+import { openBlockTypeMenu } from './block-type-menu';
+import { t } from './i18n';
 
 export default class DragNDropPlugin extends Plugin {
     settings: DragNDropSettings;
@@ -65,8 +68,9 @@ export default class DragNDropPlugin extends Plugin {
     }
 
     applySettings() {
-        if (!this.settings.enableMobileTextLongPressDrag) {
-            this.mobileDragModeEnabled = false;
+        if (!this.settings.enableMobileTextLongPressDrag && this.mobileDragModeEnabled) {
+            this.setMobileDragModeEnabled(false);
+            return;
         }
         this.settingsPresenter.update(
             settingsPresentation(this.settings, {
@@ -90,6 +94,14 @@ export default class DragNDropPlugin extends Plugin {
         if (!Platform.isMobile) return;
         if (this.settings.disableMobileDragModeAfterDrop === false) return;
         this.setMobileDragModeEnabled(false);
+    }
+
+    notifyPartialDrop(): void {
+        new Notice(t().partialNoteDrop);
+    }
+
+    openBlockMenu(view: EditorView, event: MouseEvent | PointerEvent, lineNumber: number): void {
+        openBlockTypeMenu(view, event, this.settings, lineNumber);
     }
 
     isMobileDragModeEnabled(): boolean {

@@ -1,7 +1,7 @@
 import { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { applyCommit } from 'md-dragger/adapter/codemirror';
 import {
+    applyChanges,
     type BlockSelection,
     type Doc,
     type DocEdit,
@@ -30,13 +30,6 @@ type Snapshot = {
 
 type ClosedNoteTarget = { snapshot: Snapshot; source: DragSource; selection: BlockSelection };
 
-export type ExternalNoteTargetService = {
-    resolve(point: Point, context: { selection: BlockSelection }): DropPosition | null | undefined;
-    apply(edits: DocEdit[]): Promise<void> | void;
-    clear(): void;
-    destroy(): void;
-};
-
 export type ExternalNoteTargetDependencies = {
     app: App;
     sourceFile(): TFile | null;
@@ -45,14 +38,10 @@ export type ExternalNoteTargetDependencies = {
     elementAtPoint(point: Point): Element | null;
     linkContext(element: Element, point: Point): { file: TFile | null; linkpath: string | null };
     onPartialMove(): void;
-    applyLiveEdits?: (edits: DocEdit[]) => void;
+    applyLiveEdits(edits: DocEdit[]): void;
 };
 
-export function createExternalNoteTargets(deps: ExternalNoteTargetDependencies): ExternalNoteTargetService {
-    return new ExternalNoteTargets(deps);
-}
-
-class ExternalNoteTargets implements ExternalNoteTargetService {
+export class ExternalNoteTargets {
     private activeElement: Element | null = null;
     private activeFile: TFile | null = null;
     private snapshot: Snapshot | null = null;
@@ -60,7 +49,6 @@ class ExternalNoteTargets implements ExternalNoteTargetService {
     private loading = false;
     private destroyed = false;
     private readonly targetByDoc = new WeakMap<Doc, ClosedNoteTarget>();
-
     constructor(private readonly deps: ExternalNoteTargetDependencies) {}
 
     resolve(point: Point, { selection }: { selection: BlockSelection }): DropPosition | null | undefined {
@@ -112,7 +100,7 @@ class ExternalNoteTargets implements ExternalNoteTargetService {
             const target = this.targetByDoc.get(edit.doc);
             if (target) return this.applyToClosedNote(edits, edit, target);
         }
-        (this.deps.applyLiveEdits ?? applyCommit)(edits);
+        this.deps.applyLiveEdits(edits);
     }
 
     private async applyToClosedNote(
@@ -127,7 +115,7 @@ class ExternalNoteTargets implements ExternalNoteTargetService {
                 throw new Error('Drag source changed before the drop was saved');
             if (this.deps.viewForFile(snapshot.file))
                 throw new Error('Destination note opened before the drop was saved');
-            if (current === snapshot.text) return applyTextChanges(current, destinationEdit);
+            if (current === snapshot.text) return applyChanges(snapshot.doc, destinationEdit.changes);
 
             const doc = Text.of(current.split('\n'));
             const plan = planMove({
@@ -143,7 +131,7 @@ class ExternalNoteTargets implements ExternalNoteTargetService {
             if (isReject(replanned)) throw new Error('Drop could not be saved: ' + replanned.reason);
             const targetEdit = replanned.find((edit) => edit.doc === doc);
             if (!targetEdit) throw new Error('Replanned drop has no destination edit');
-            return applyTextChanges(current, targetEdit);
+            return applyChanges(doc, targetEdit.changes);
         });
 
         if (liveEdits.length === 0) return;
@@ -152,7 +140,7 @@ class ExternalNoteTargets implements ExternalNoteTargetService {
             this.deps.onPartialMove();
             throw new Error('Blocks were saved to the destination, but the source changed and was left intact');
         }
-        (this.deps.applyLiveEdits ?? applyCommit)(liveEdits);
+        this.deps.applyLiveEdits(liveEdits);
     }
 
     clear(): void {
@@ -203,13 +191,4 @@ class ExternalNoteTargets implements ExternalNoteTargetService {
             },
         );
     }
-}
-
-function applyTextChanges(text: string, edit: DocEdit): string {
-    let result = text;
-    const changes = [...edit.changes].sort((a, b) => b.from - a.from || b.to - a.to);
-    for (const change of changes) {
-        result = result.slice(0, change.from) + change.insert + result.slice(change.to);
-    }
-    return result;
 }

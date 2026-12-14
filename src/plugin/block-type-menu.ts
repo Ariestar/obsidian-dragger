@@ -2,6 +2,8 @@ import { Menu, Notice, Platform, setIcon } from 'obsidian';
 import { EditorView } from '@codemirror/view';
 import { pointInTopDocument } from 'md-dragger/adapter/codemirror';
 import {
+    BLOCK_MENU_ACTIONS,
+    type BlockMenuActionId,
     getBlockMenuEntries,
     type BlockMenuSettings,
     type BlockMenuGroup,
@@ -26,6 +28,19 @@ type BlockMenuAction = {
 
 const FLYOUT_CLASS = 'd-block-type-flyout';
 const FLYOUT_ITEM_CLASS = 'd-block-type-flyout-item';
+
+const actionCommands: Record<BlockMenuActionId, (view: EditorView, line: number) => () => boolean | Promise<boolean>> =
+    {
+        'copy-link': (view, line) => async () => {
+            const link = await copyBlockLink(view, line);
+            if (!link) return false;
+            new Notice(`${t().blockMenuCopyLinkSuccess}: ${link}`);
+            return true;
+        },
+        copy: (view, line) => () => copyCurrentBlock(view, line),
+        cut: (view, line) => () => cutCurrentBlock(view, line),
+        delete: (view, line) => () => deleteCurrentBlock(view, line),
+    };
 
 // Session: which block the open menu operates on (1-indexed line).
 let menuBlockLine = 0;
@@ -91,56 +106,16 @@ function showRootMenu(view: EditorView, event: MouseEvent | PointerEvent | null,
     const actionsToAdd: BlockMenuAction[] = [];
 
     for (const actionId of actionOrder) {
-        switch (actionId) {
-            case 'copy-link':
-                if (settings.enableActionCopyLink) {
-                    actionsToAdd.push({
-                        label: i.blockMenuCopyLink,
-                        icon: 'link',
-                        run: async () => {
-                            const link = await copyBlockLink(view, line);
-                            if (link) {
-                                new Notice(`${i.blockMenuCopyLinkSuccess}: ${link}`);
-                                return true;
-                            }
-                            return false;
-                        },
-                        failureNotice: i.blockMenuCopyLinkFailed,
-                    });
-                }
-                break;
-            case 'copy':
-                if (settings.enableActionCopy) {
-                    actionsToAdd.push({
-                        label: i.blockMenuCopy,
-                        icon: 'copy',
-                        run: () => copyCurrentBlock(view, line),
-                        failureNotice: i.blockMenuCopyFailed,
-                    });
-                }
-                break;
-            case 'cut':
-                if (settings.enableActionCut) {
-                    actionsToAdd.push({
-                        label: i.blockMenuCut,
-                        icon: 'scissors',
-                        run: () => cutCurrentBlock(view, line),
-                        failureNotice: i.blockMenuCutFailed,
-                    });
-                }
-                break;
-            case 'delete':
-                if (settings.enableActionDelete) {
-                    actionsToAdd.push({
-                        label: i.blockMenuDelete,
-                        icon: 'trash-2',
-                        warning: true,
-                        run: () => deleteCurrentBlock(view, line),
-                        failureNotice: i.blockMenuDeleteFailed,
-                    });
-                }
-                break;
-        }
+        const def = BLOCK_MENU_ACTIONS[actionId as BlockMenuActionId];
+        if (!def) throw new Error(`Dragger: unknown action item "${actionId}"`);
+        if (!settings[def.settingKey]) continue;
+        actionsToAdd.push({
+            label: i[def.labelKey],
+            icon: def.icon,
+            run: actionCommands[actionId as BlockMenuActionId](view, line),
+            failureNotice: i[def.failureKey],
+            warning: def.warning,
+        });
     }
 
     if (actionsToAdd.length > 0) {

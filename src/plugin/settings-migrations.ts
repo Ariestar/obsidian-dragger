@@ -277,11 +277,6 @@ export function migrateSettings(saved: unknown): DragNDropSettings {
         ...data,
         [SCHEMA_VERSION_KEY]: CURRENT_SCHEMA_VERSION,
     };
-    if (isRecord(merged.blockMenuOrders) && Array.isArray(merged.blockMenuOrders.actions)) {
-        merged.blockMenuOrders.actions = (merged.blockMenuOrders.actions as unknown[]).map((id: unknown) =>
-            id === 'copy-id' ? 'copy-link' : (id as string),
-        );
-    }
     const expectedOrders = { ...DEFAULT_BLOCK_MENU_ORDERS, custom: customStyleIds(merged.customBlockStyles) };
     const orders: unknown = merged.blockMenuOrders;
     if (!isRecord(orders) || Object.keys(orders).length !== Object.keys(expectedOrders).length) {

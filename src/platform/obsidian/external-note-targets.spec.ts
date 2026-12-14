@@ -6,7 +6,7 @@ import type { App } from 'obsidian';
 import { TFile } from 'obsidian';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EXTERNAL_TARGET_ACTIVE_CLASS } from '../../shared/dom-selectors';
-import { createExternalNoteTargets } from './external-note-targets';
+import { ExternalNoteTargets } from './external-note-targets';
 
 function deferred<T>() {
     let resolve!: (value: T | PromiseLike<T>) => void;
@@ -88,7 +88,7 @@ function createHarness(options?: {
         onPartialMove,
         applyLiveEdits,
     };
-    const service = createExternalNoteTargets(dependencies);
+    const service = new ExternalNoteTargets(dependencies);
     return {
         service,
         sourceFile,

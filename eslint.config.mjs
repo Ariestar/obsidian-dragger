@@ -47,23 +47,12 @@ export default tseslint.config(
         },
     },
     {
-        files: ['src/core/**/*.ts'],
-        rules: {
-            'no-restricted-imports': [
-                'error',
-                {
-                    patterns: ['**/features/**', '**/platform/**'],
-                },
-            ],
-        },
-    },
-    {
         files: ['src/platform/**/*.ts'],
         rules: {
             'no-restricted-imports': [
                 'error',
                 {
-                    patterns: ['**/features/**', '**/core/**'],
+                    patterns: ['**/plugin/**'],
                 },
             ],
         },
@@ -71,12 +60,6 @@ export default tseslint.config(
     {
         files: ['src/plugin/**/*.ts'],
         rules: {
-            'no-restricted-imports': [
-                'error',
-                {
-                    patterns: ['**/core/**'],
-                },
-            ],
             '@typescript-eslint/no-deprecated': 'off',
         },
     },
