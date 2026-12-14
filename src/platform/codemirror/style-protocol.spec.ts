@@ -26,3 +26,13 @@ describe('gutter layout', () => {
         expect(css).toMatch(/:dir\(rtl\) \.cm-gutters-after \.md-dragger-gutter\s*\{[^}]*--d-handle-edge-shift: -100%/);
     });
 });
+
+describe('simple handles', () => {
+    it('hides the block type badge and keeps a transparent capsule as the press target', () => {
+        expect(css).toMatch(
+            /body\.d-simple-handles \.d-handle-capsule[^{]*\{[^}]*border-color: transparent[^}]*background: transparent/,
+        );
+        expect(css).toMatch(/body\.d-simple-handles \.d-handle-badge\s*\{[^}]*display: none/);
+        expect(css).not.toMatch(/body\.d-simple-handles \.d-handle-capsule[^{]*\{[^}]*display: contents/);
+    });
+});

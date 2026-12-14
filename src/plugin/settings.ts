@@ -426,6 +426,11 @@ export class DragNDropSettingTab extends PluginSettingTab {
                         },
                     },
                     {
+                        name: i.enableHandleCapsule,
+                        desc: i.enableHandleCapsuleDesc,
+                        control: { type: 'toggle', key: 'enableHandleCapsule' },
+                    },
+                    {
                         name: i.customHandleIcon,
                         desc: this.plugin.settings.customHandleIcon,
                         visible: () => this.plugin.settings.handleIcon === 'custom',
