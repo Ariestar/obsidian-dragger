@@ -99,6 +99,8 @@ export const zhCn = {
     // Handle icon
     handleIcon: '手柄图标',
     handleIconDesc: '选择拖拽手柄的图标样式',
+    enableHandleCapsule: '胶囊手柄',
+    enableHandleCapsuleDesc: '在手柄外显示胶囊背景和块类型徽标',
     customHandleIcon: '自定义手柄图标',
     customHandleIconSearch: '搜索图标…',
     iconDot: '● 圆点',

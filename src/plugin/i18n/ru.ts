@@ -99,6 +99,8 @@ export const ru: ZhCnStrings = {
 
     handleIcon: 'Иконка маркера',
     handleIconDesc: 'Выберите стиль иконки для маркеров перетаскивания',
+    enableHandleCapsule: 'Капсульный маркер',
+    enableHandleCapsuleDesc: 'Показывать капсульную подложку и значок типа блока вокруг маркера',
     customHandleIcon: 'Своя иконка маркера',
     customHandleIconSearch: 'Поиск иконок…',
     iconDot: '● точка',

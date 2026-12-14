@@ -12,6 +12,7 @@ export interface DragNDropSettings {
     handleColor: string;
     handleVisibility: HandleVisibilityMode;
     handleIcon: HandleIconStyle;
+    enableHandleCapsule: boolean;
     customHandleIcon: string;
     handleSize: number;
     indicatorColorMode: 'theme' | 'custom';
@@ -62,6 +63,7 @@ export const DEFAULT_SETTINGS: DragNDropSettings = {
     handleColor: '#8a8a8a',
     handleVisibility: 'hover',
     handleIcon: 'grip-dots',
+    enableHandleCapsule: true,
     customHandleIcon: 'grip-vertical',
     handleSize: DEFAULT_HANDLE_SIZE_PX,
     indicatorColorMode: 'theme',

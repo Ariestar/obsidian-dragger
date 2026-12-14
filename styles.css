@@ -63,6 +63,19 @@ body:not(.d-dragging) .md-dragger-handle.is-selected .d-handle-capsule {
     color: var(--text-normal);
 }
 
+/* Simple handles: hide the block type badge and make the capsule chrome
+   transparent while keeping its padding as a press target. */
+body.d-simple-handles .d-handle-capsule,
+body.d-simple-handles .md-dragger-handle:hover .d-handle-capsule,
+body.d-simple-handles:not(.d-dragging) .md-dragger-handle.is-selected .d-handle-capsule {
+    border-color: transparent;
+    background: transparent;
+}
+
+body.d-simple-handles .d-handle-badge {
+    display: none;
+}
+
 .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-gutters {
     overflow: visible;
 }

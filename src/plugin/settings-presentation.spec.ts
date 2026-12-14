@@ -142,6 +142,11 @@ describe('settingsPresentation', () => {
         return value;
     };
 
+    it('toggles the simple handle class when the capsule handle is disabled', () => {
+        expect(present({}).classes['d-simple-handles']).toBe(false);
+        expect(present({ enableHandleCapsule: false }).classes['d-simple-handles']).toBe(true);
+    });
+
     it('leaves the drop indicator colour unset in theme mode', () => {
         expect(presented({ indicatorColorMode: 'theme' }, '--d-drop-indicator-color')).toBe('');
         expect(presented({ indicatorColorMode: 'custom', indicatorColor: '#123456' }, '--d-drop-indicator-color')).toBe(

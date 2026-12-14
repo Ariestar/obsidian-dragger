@@ -36,6 +36,7 @@ export function settingsPresentation(
         classes: {
             'd-handles-always': visibility === 'always',
             'd-handles-hidden': visibility === 'hidden',
+            'd-simple-handles': !settings.enableHandleCapsule,
             'd-mobile-handles-hidden': state.isMobile && !settings.enableMobileTextLongPressDrag,
             'd-mobile-drag-mode-enabled': state.mobileDragModeEnabled,
         },

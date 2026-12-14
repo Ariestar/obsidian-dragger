@@ -17,6 +17,11 @@ describe('migrateSettings', () => {
         expect(result.schemaVersion).toBe(16);
     });
 
+    it('keeps the capsule handle on by default and preserves an explicit opt-out', () => {
+        expect(migrateSettings({}).enableHandleCapsule).toBe(true);
+        expect(migrateSettings({ schemaVersion: 16, enableHandleCapsule: false }).enableHandleCapsule).toBe(false);
+    });
+
     it('migrates legacy alwaysShowHandles -> handleVisibility', () => {
         expect(migrateSettings({ alwaysShowHandles: true }).handleVisibility).toBe('always');
         expect(migrateSettings({ alwaysShowHandles: false }).handleVisibility).toBe('hover');

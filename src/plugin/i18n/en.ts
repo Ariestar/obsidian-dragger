@@ -98,6 +98,8 @@ export const en: ZhCnStrings = {
 
     handleIcon: 'Handle icon',
     handleIconDesc: 'Choose the icon style for drag handles',
+    enableHandleCapsule: 'Capsule handle',
+    enableHandleCapsuleDesc: 'Show the capsule background and block type badge around the handle',
     customHandleIcon: 'Custom handle icon',
     customHandleIconSearch: 'Search icons…',
     iconDot: '● dot',
