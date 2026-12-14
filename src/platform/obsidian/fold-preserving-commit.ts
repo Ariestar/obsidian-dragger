@@ -1,13 +1,11 @@
 import type { EditorView } from '@codemirror/view';
 import { applyCommit } from 'md-dragger/adapter/codemirror';
-import type { Doc, DocEdit, LineRange } from 'md-dragger/domain';
+import type { DocEdit } from 'md-dragger/domain';
 import type { App, MarkdownView } from 'obsidian';
 import { getCodeMirrorView } from './views';
 
 type Fold = { from: number; to: number };
-// Optional until the companion engine change is released.
-type FoldMove = { sourceDoc: Doc; sourceRanges: LineRange[]; targetStartLine: number };
-type FoldEdit = DocEdit & { moved?: FoldMove };
+type FoldMove = NonNullable<DocEdit['moved']>;
 type FoldInfo = { folds: Fold[]; lines: number };
 
 // Obsidian's source mode exposes its live CM fold state in zero-based lines.
@@ -34,7 +32,7 @@ export function relocateMovedFolds(folds: Fold[], moved: FoldMove): Fold[] {
 }
 
 export function applyFoldPreservingCommit(app: App, edits: DocEdit[]): void {
-    const destination = (edits as FoldEdit[]).find((edit) => edit.moved);
+    const destination = edits.find((edit) => edit.moved);
     const moved = destination?.moved;
     const modes = new Map<EditorView, FoldMode>();
     if (moved) {
