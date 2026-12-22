@@ -81,4 +81,36 @@ describe('fold preservation', () => {
             vi.mocked(applyCommit).mock.invocationCallOrder[0],
         );
     });
+
+    it('keeps an unmoved collapsed target folded when a block is dropped above it', () => {
+        const state = EditorState.create({ doc: '- a\n- b\n    - b child\n- c' });
+        const view = { state };
+        const mode = {
+            getFoldInfo: vi
+                .fn()
+                .mockReturnValueOnce({ folds: [{ from: 1, to: 2 }], lines: 4 })
+                // CodeMirror drops the collapsed fold because the replaced span covers it.
+                .mockReturnValueOnce({ folds: [], lines: 4 }),
+            applyFoldInfo: vi.fn(),
+        };
+        const app = {
+            workspace: {
+                getLeavesOfType: () => [
+                    { view: { getViewType: () => 'markdown', editor: { cm: view }, currentMode: mode } },
+                ],
+            },
+        } as unknown as App;
+        const edits = [
+            {
+                doc: state.doc,
+                changes: [{ from: 0, to: state.doc.length, insert: '- a\n- c\n- b\n    - b child' }],
+                moved: { sourceDoc: state.doc, sourceRanges: [{ startLine: 4, endLine: 4 }], targetStartLine: 2 },
+            },
+        ] satisfies (DocEdit & { moved: unknown })[];
+        vi.mocked(applyCommit).mockImplementationOnce(() => {
+            view.state = state.update({ changes: edits[0].changes }).state;
+        });
+        applyFoldPreservingCommit(app, edits);
+        expect(mode.applyFoldInfo).toHaveBeenCalledWith({ folds: [{ from: 2, to: 3 }], lines: 4 });
+    });
 });

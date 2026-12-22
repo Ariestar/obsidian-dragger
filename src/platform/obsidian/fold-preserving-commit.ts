@@ -31,6 +31,40 @@ export function relocateMovedFolds(folds: Fold[], moved: FoldMove): Fold[] {
     return result;
 }
 
+// Folds that stay outside the moved lines (for example a collapsed target that is
+// not itself moved) keep their text, but their lines shift because the moved blocks
+// are reinserted at targetStartLine. CodeMirror drops them when the replaced span
+// covers their range, so they are re-added at their new position here.
+function relocateUnmovedFolds(folds: Fold[], moved: FoldMove): Fold[] {
+    const movedLines = new Set<number>();
+    for (const range of moved.sourceRanges) {
+        for (let line = range.startLine - 1; line <= range.endLine - 1; line++) movedLines.add(line);
+    }
+    const insertAt = moved.targetStartLine - 1;
+    const toNewLine = (line: number): number => {
+        let movedBefore = 0;
+        for (const movedLine of movedLines) if (movedLine < line) movedBefore++;
+        const unmovedIndex = line - movedBefore;
+        return unmovedIndex < insertAt ? unmovedIndex : unmovedIndex + movedLines.size;
+    };
+    const result: Fold[] = [];
+    for (const fold of folds) {
+        let crossesMoved = false;
+        for (let line = fold.from; line <= fold.to; line++) {
+            if (movedLines.has(line)) {
+                crossesMoved = true;
+                break;
+            }
+        }
+        if (crossesMoved) continue;
+        const from = toNewLine(fold.from);
+        const to = toNewLine(fold.to);
+        // Skip folds that the reinserted block splits apart; they cannot be restored as one range.
+        if (to - from === fold.to - fold.from) result.push({ from, to });
+    }
+    return result;
+}
+
 export function applyFoldPreservingCommit(app: App, edits: DocEdit[]): void {
     const destination = edits.find((edit) => edit.moved);
     const moved = destination?.moved;
@@ -48,7 +82,13 @@ export function applyFoldPreservingCommit(app: App, edits: DocEdit[]): void {
     }
     const source = [...modes].find(([view]) => view.state.doc === moved?.sourceDoc);
     const target = [...modes].find(([view]) => view.state.doc === destination?.doc);
-    const folded = source && target && moved ? relocateMovedFolds(source[1].getFoldInfo().folds, moved) : [];
+    const folded: Fold[] = [];
+    if (source && target && moved) {
+        const sourceFolds = source[1].getFoldInfo().folds;
+        folded.push(...relocateMovedFolds(sourceFolds, moved));
+        // Same-document drops keep the target's unmoved folds in the same coordinate system.
+        if (source[0] === target[0]) folded.push(...relocateUnmovedFolds(sourceFolds, moved));
+    }
 
     applyCommit(edits);
 
