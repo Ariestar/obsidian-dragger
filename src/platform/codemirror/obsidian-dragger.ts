@@ -393,7 +393,16 @@ function dropIndicatorPaint(options: CodeMirrorGeometryOptions): Extension {
             }
             return deco;
         },
-        provide: (field) => EditorView.decorations.from(field),
+        provide: (field) =>
+            EditorView.decorations.of((view) => {
+                const decorations = view.state.field(field);
+                const seam = decorations.iter();
+                if (!seam.value) return decorations;
+                // The engine targets the last hidden child. Paint on the rendered line
+                // that owns it without changing the Markdown insertion boundary.
+                const { from } = view.lineBlockAt(seam.from);
+                return from === seam.from ? decorations : Decoration.set([seam.value.range(from)]);
+            }),
     });
 
     return [
@@ -606,7 +615,14 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
                     event: e,
                     onHandle: elementTarget(e)?.closest(`.${HANDLE_CLASS}`) != null,
                 };
-                if (plugin.isMobilePlatform() && plugin.isMobileDragModeEnabled()) {
+                // A handle press belongs to Dragger. Obsidian's compatibility mousedown
+                // otherwise resets the selection after mouseup and drops indent marks
+                // for the newly folded descendants.
+                const handlePress = this.lastPress.onHandle && e.button === 0 && e.pointerType === 'mouse';
+                if (handlePress) {
+                    e.preventDefault();
+                    this.view.focus();
+                } else if (plugin.isMobilePlatform() && plugin.isMobileDragModeEnabled()) {
                     e.preventDefault();
                 }
             };

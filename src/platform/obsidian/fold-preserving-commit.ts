@@ -48,20 +48,39 @@ export function applyFoldPreservingCommit(app: App, edits: DocEdit[]): void {
     }
     const source = [...modes].find(([view]) => view.state.doc === moved?.sourceDoc);
     const target = [...modes].find(([view]) => view.state.doc === destination?.doc);
-    const folded = source && target && moved ? relocateMovedFolds(source[1].getFoldInfo().folds, moved) : [];
+    if (!source || !target || !destination || !moved) {
+        applyCommit(edits);
+        return;
+    }
+    const [view, mode] = target;
+    const before = view.state;
+    const foldsBefore = source[1].getFoldInfo().folds;
+    const folded = relocateMovedFolds(foldsBefore, moved);
 
     applyCommit(edits);
 
-    if (!target || folded.length === 0) return;
-    const [view, mode] = target;
     try {
-        const info = mode.getFoldInfo();
-        const folds = [...info.folds];
-        for (const fold of folded) {
-            if (!folds.some((existing) => existing.from === fold.from && existing.to === fold.to)) folds.push(fold);
+        if (source[0] === view && foldsBefore.length > 0) {
+            // Map stationary folds through the actual edits, including removed blank lines.
+            const changes = before.changes(destination.changes);
+            for (const fold of foldsBefore) {
+                if (moved.sourceRanges.some((r) => r.startLine <= fold.to + 1 && r.endLine >= fold.from + 1)) continue;
+                const start = before.doc.line(fold.from + 1).from;
+                const end = before.doc.line(fold.to + 1).to;
+                const from = view.state.doc.lineAt(changes.mapPos(start, 1)).number - 1;
+                const to = view.state.doc.lineAt(changes.mapPos(end, -1)).number - 1;
+                if (to - from === fold.to - fold.from) folded.push({ from, to });
+            }
         }
-        // Preserve folds that CodeMirror already mapped through the transaction.
-        mode.applyFoldInfo({ folds, lines: view.state.doc.lines });
+        if (!folded.length) return;
+        const info = mode.getFoldInfo();
+        // Preserve the range CodeMirror retained for each folded header.
+        const folds = new Map(info.folds.map((fold) => [fold.from, fold]));
+        const retained = folds.size;
+        for (const fold of folded) {
+            if (!folds.has(fold.from)) folds.set(fold.from, fold);
+        }
+        if (folds.size !== retained) mode.applyFoldInfo({ folds: [...folds.values()], lines: view.state.doc.lines });
     } catch {
         // The text move has already committed. Do not report a failed drop.
         console.error('Dragger: Block moved, but its collapsed state could not be restored.');

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorState, StateEffect } from '@codemirror/state';
+import { Decoration, EditorView } from '@codemirror/view';
 import { describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { dragHandleExtension, type ObsidianDraggerHost } from './obsidian-dragger';
@@ -50,6 +50,8 @@ function pointer(
 ): PointerEvent {
     const event = new PointerEvent(type, {
         pointerId: 1,
+        pointerType: 'mouse',
+        cancelable: true,
         clientX: x,
         clientY: y,
         buttons: type === 'pointerup' ? 0 : 1,
@@ -228,6 +230,69 @@ describe('platform/codemirror drag paint', () => {
 
         expect(view.dom.querySelectorAll('.cm-line.md-dragger-drag-source').length).toBe(1);
         view.destroy();
+    });
+
+    it('focuses the pressed editor even when a handle gesture makes no edit', async () => {
+        const previous = makeView('other');
+        const view = makeView('- item');
+        try {
+            await nextFrame();
+            previous.focus();
+            expect(previous.hasFocus).toBe(true);
+            view.dom.querySelector<HTMLElement>('.md-dragger-handle')!.dispatchEvent(pointer('pointerdown', 0, 0));
+            window.dispatchEvent(pointer('pointercancel', 0, 0));
+            expect(view.hasFocus).toBe(true);
+            expect(view.state.doc.toString()).toBe('- item');
+        } finally {
+            view.destroy();
+            previous.destroy();
+        }
+    });
+
+    it('keeps the hidden checklist child nested when moving its parent under another item', async () => {
+        const view = makeView('- [ ] move\n\t- [ ] child\n- [ ] target');
+        const { doc } = view.state;
+        vi.spyOn(view.dom, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 100));
+        view.dispatch({
+            effects: StateEffect.appendConfig.of(
+                EditorView.decorations.of(
+                    Decoration.set([Decoration.replace({}).range(doc.line(1).to, doc.line(2).to)]),
+                ),
+            ),
+        });
+        await nextFrame();
+        try {
+            const press = pointer('pointerdown', 0, 0);
+            view.dom.querySelector<HTMLElement>('.md-dragger-handle')!.dispatchEvent(press);
+            expect(press.defaultPrevented).toBe(true);
+            window.dispatchEvent(pointer('pointermove', 36, 30));
+            window.dispatchEvent(pointer('pointerup', 36, 30));
+            await nextFrame();
+            expect(view.state.doc.toString()).toBe('- [ ] target\n    - [ ] move\n        - [ ] child');
+        } finally {
+            view.destroy();
+        }
+    });
+
+    it('paints the seam below the visible parent when its last child is folded', async () => {
+        const view = makeView('- move\n- [ ] parent\n    - child');
+        const { doc } = view.state;
+        vi.spyOn(view.dom, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 100));
+        view.dispatch({
+            effects: StateEffect.appendConfig.of(
+                EditorView.decorations.of(Decoration.set([Decoration.replace({}).range(doc.line(2).to, doc.length)])),
+            ),
+        });
+        await nextFrame();
+        try {
+            view.dom.querySelector<HTMLElement>('.md-dragger-handle')!.dispatchEvent(pointer('pointerdown', 0, 0));
+            window.dispatchEvent(pointer('pointermove', 40, 40));
+            window.dispatchEvent(pointer('pointermove', 0, 30));
+            await nextFrame();
+            expect(view.dom.querySelector('.cm-line.md-dragger-drop-seam-below')?.textContent).toContain('parent');
+        } finally {
+            view.destroy();
+        }
     });
 
     it('paints a rejected in-place seam as a grey indicator widget', async () => {
