@@ -619,7 +619,10 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
                 // otherwise resets the selection after mouseup and drops indent marks
                 // for the newly folded descendants.
                 const handlePress = this.lastPress.onHandle && e.button === 0 && e.pointerType === 'mouse';
-                if (handlePress || (plugin.isMobilePlatform() && plugin.isMobileDragModeEnabled())) {
+                if (handlePress) {
+                    e.preventDefault();
+                    this.view.focus();
+                } else if (plugin.isMobilePlatform() && plugin.isMobileDragModeEnabled()) {
                     e.preventDefault();
                 }
             };

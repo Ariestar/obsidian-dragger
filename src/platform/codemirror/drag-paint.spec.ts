@@ -232,6 +232,23 @@ describe('platform/codemirror drag paint', () => {
         view.destroy();
     });
 
+    it('focuses the pressed editor even when a handle gesture makes no edit', async () => {
+        const previous = makeView('other');
+        const view = makeView('- item');
+        try {
+            await nextFrame();
+            previous.focus();
+            expect(previous.hasFocus).toBe(true);
+            view.dom.querySelector<HTMLElement>('.md-dragger-handle')!.dispatchEvent(pointer('pointerdown', 0, 0));
+            window.dispatchEvent(pointer('pointercancel', 0, 0));
+            expect(view.hasFocus).toBe(true);
+            expect(view.state.doc.toString()).toBe('- item');
+        } finally {
+            view.destroy();
+            previous.destroy();
+        }
+    });
+
     it('keeps the hidden checklist child nested when moving its parent under another item', async () => {
         const view = makeView('- [ ] move\n\t- [ ] child\n- [ ] target');
         const { doc } = view.state;
