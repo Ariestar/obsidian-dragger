@@ -70,7 +70,7 @@ new DraggerRuntime({
 
 **Multi-line selection:** long-press (touch) or click multiple handles to select a range, then drag the entire selection. Press **Escape** to exit multi-select.
 
-**Mobile text long-press drag:** when enabled, long-press a text line or rendered block content to drag a single block directly without reaching for the left handle.
+**Mobile text long-press drag:** turn on drag mode from the view action (hand icon), then long-press a text line or rendered block content to drag a single block directly without reaching for the left handle.
 
 **Block type conversion:** right-click a handle (desktop) or use the bottom toolbar (mobile) to convert block types or delete the current block.
 
