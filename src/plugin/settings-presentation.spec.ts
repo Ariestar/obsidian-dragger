@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, type DragNDropSettings } from './settings-types';
 import { SettingsPresenter, settingsPresentation } from './settings-presentation';
 
@@ -96,6 +96,18 @@ describe('SettingsPresenter', () => {
         presenter.update(present({ handleIcon: 'grip-lines' }));
 
         expect(bodyState(card.doc).icon).toBe('square');
+        presenter.clear();
+    });
+
+    it('notifies its observer when a closed document is forgotten', () => {
+        const removed = vi.fn();
+        const presenter = new SettingsPresenter({ onDocumentRemoved: removed });
+        const card = closableDocument();
+        presenter.presentIn(card.doc);
+        card.close();
+
+        expect(presenter.presentedDocuments).toEqual([]);
+        expect(removed).toHaveBeenCalledWith(card.doc);
         presenter.clear();
     });
 

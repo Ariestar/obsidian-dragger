@@ -13,7 +13,10 @@ import { t } from './i18n';
 export default class DragNDropPlugin extends Plugin {
     settings: DragNDropSettings;
     // The editor extension hands it each document that hosts an editor.
-    readonly settingsPresenter = new SettingsPresenter((doc) => this.watchEditorDocument(doc));
+    readonly settingsPresenter = new SettingsPresenter({
+        onDocumentPresented: (doc) => this.watchEditorDocument(doc),
+        onDocumentRemoved: (doc) => this.unlockDocument(doc),
+    });
     private readonly editorExtensions: Extension[] = [];
     private appliedGutterPosition?: DragNDropSettings['handleGutterPosition'];
     private mobileDragModeActionByView = new WeakMap<MarkdownView, HTMLElement>();
@@ -152,12 +155,16 @@ export default class DragNDropPlugin extends Plugin {
         this.clearNativeSelection(activeDocument);
     }
 
+    private unlockDocument(doc: Document): void {
+        const handlers = this.lockedDocuments.get(doc);
+        if (!handlers) return;
+        doc.removeEventListener('selectstart', handlers.selectStart, true);
+        doc.removeEventListener('selectionchange', handlers.selectionChange, true);
+        this.lockedDocuments.delete(doc);
+    }
+
     private removeMobileSelectionLock(): void {
-        for (const [doc, handlers] of this.lockedDocuments) {
-            doc.removeEventListener('selectstart', handlers.selectStart, true);
-            doc.removeEventListener('selectionchange', handlers.selectionChange, true);
-        }
-        this.lockedDocuments.clear();
+        for (const doc of [...this.lockedDocuments.keys()]) this.unlockDocument(doc);
     }
 
     private clearNativeSelection(doc: Document = activeDocument): void {

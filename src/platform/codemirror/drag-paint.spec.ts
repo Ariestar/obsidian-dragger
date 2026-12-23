@@ -213,6 +213,25 @@ describe('mobile gesture shell', () => {
         }
     });
 
+    it('does not open the block menu when a handle press moves before the arm', async () => {
+        const plugin = mockPlugin();
+        plugin.settings = { ...plugin.settings, mobileDragLongPressMs: 20 };
+        plugin.isMobilePlatform = () => true;
+        const openBlockMenu = vi.fn();
+        plugin.openBlockMenu = openBlockMenu;
+        const view = makeViewWith(plugin, '- item one\n- item two');
+        await nextFrame();
+        try {
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
+            handle.dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            window.dispatchEvent(pointer('pointermove', 20, 20, undefined, 'touch'));
+            await settle(40);
+            expect(openBlockMenu).not.toHaveBeenCalled();
+        } finally {
+            view.destroy();
+        }
+    });
+
     it('locks scrolling once the long press arms, and releases it on pointerup', async () => {
         const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 });
         await nextFrame();

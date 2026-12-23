@@ -67,11 +67,16 @@ export function settingsPresentation(
  * pop-out window, and each canvas card's iframe. Obsidian mirrors only part of the main body into card iframes, so
  * each document is presented directly.
  */
+export type SettingsPresenterObserver = {
+    onDocumentPresented?: (doc: Document) => void;
+    onDocumentRemoved?: (doc: Document) => void;
+};
+
 export class SettingsPresenter {
     private readonly documents = new Set<Document>();
     private presentation: SettingsPresentation | null = null;
 
-    constructor(private readonly onDocumentPresented?: (doc: Document) => void) {}
+    constructor(private readonly observer: SettingsPresenterObserver = {}) {}
 
     /** Presents the settings in a document hosting a Dragger editor. Cheap to repeat. */
     presentIn(doc: Document): void {
@@ -81,10 +86,11 @@ export class SettingsPresenter {
         this.forgetClosedDocuments();
         this.documents.add(doc);
         if (this.presentation !== null) show(doc.body, this.presentation);
-        this.onDocumentPresented?.(doc);
+        this.observer.onDocumentPresented?.(doc);
     }
 
     get presentedDocuments(): readonly Document[] {
+        this.forgetClosedDocuments();
         return [...this.documents];
     }
 
@@ -105,14 +111,18 @@ export class SettingsPresenter {
                 for (const name of Object.keys(presentation.cssProps)) body.style.removeProperty(name);
             }
         }
+        const documents = [...this.documents];
         this.documents.clear();
         this.presentation = null;
+        for (const doc of documents) this.observer.onDocumentRemoved?.(doc);
     }
 
     // A closed pop-out window, or a card that stopped editing.
     private forgetClosedDocuments(): void {
         for (const doc of this.documents) {
-            if (doc.defaultView === null) this.documents.delete(doc);
+            if (doc.defaultView !== null) continue;
+            this.documents.delete(doc);
+            this.observer.onDocumentRemoved?.(doc);
         }
     }
 }
