@@ -450,6 +450,44 @@ describe('mobile gesture shell', () => {
             view.destroy();
         }
     });
+
+    it('shows range grips for selected blocks and adjusts and adds isolated segments', async () => {
+        const view = makeMobileView(
+            'one\n\ntwo\n\nthree\n\nfour',
+            { mobileDragLongPressMs: 10, mouseRangeSelectLongPressMs: 20 },
+            true,
+        );
+        await nextFrame();
+        try {
+            vi.spyOn(view, 'posAtCoords').mockImplementation((coords) => {
+                const line = Math.max(1, Math.min(7, Math.round(coords.y / 10) || 1));
+                return view.state.doc.line(line).from;
+            });
+            vi.spyOn(view.contentDOM, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 100));
+
+            const blockHandle = (line: number) =>
+                view.dom.querySelector<HTMLElement>(`.md-dragger-handle[data-block-start="${line}"]`)!;
+            blockHandle(3).dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            await settle(60);
+            expect(document.body.classList.contains('d-mobile-gesture-lock')).toBe(false);
+            expect(view.dom.querySelectorAll('.d-selection-grip').length).toBe(2);
+
+            const topGrip = view.dom.querySelector<HTMLElement>('.d-selection-grip-top')!;
+            topGrip.dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            window.dispatchEvent(pointer('pointermove', 0, 10, undefined, 'touch'));
+            window.dispatchEvent(pointer('pointerup', 0, 10, undefined, 'touch'));
+            await nextFrame();
+            expect(view.dom.querySelectorAll('.cm-line.md-dragger-drag-source').length).toBe(2);
+
+            blockHandle(7).dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            await settle(40);
+            window.dispatchEvent(pointer('pointerup', 0, 0, undefined, 'touch'));
+            expect(view.dom.querySelectorAll('.cm-line.md-dragger-drag-source').length).toBe(3);
+            expect(view.dom.querySelectorAll('.d-selection-grip').length).toBe(4);
+        } finally {
+            view.destroy();
+        }
+    });
 });
 
 describe('platform/codemirror drag paint', () => {

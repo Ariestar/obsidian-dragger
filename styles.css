@@ -447,6 +447,38 @@ body.d-mobile-gesture-lock .markdown-source-view.mod-cm6 .cm-editor.d-root-edito
     -webkit-touch-callout: none;
 }
 
+/* Mobile block multi-select: top/bottom drag grips per selected segment. */
+.d-selection-grip {
+    position: absolute;
+    left: 50%;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 22px;
+    transform: translateX(-50%);
+    touch-action: none;
+    cursor: ns-resize;
+}
+
+.d-selection-grip::before {
+    content: '';
+    width: 28px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--d-drop-indicator-color, var(--interactive-accent));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+}
+
+.d-selection-grip-top {
+    top: -11px;
+}
+
+.d-selection-grip-bottom {
+    bottom: -11px;
+}
+
 /* Drop seam: a CM6 line decoration built by the adapter on the seam row
    (at the top of the first line or of a gap's first blank line, otherwise
    below the previous line; for a line cut from a paragraph or quote, wherever
