@@ -364,6 +364,11 @@ body.d-handles-hidden .md-dragger-handle {
     display: none;
 }
 
+/* Mobile drag mode is the single entry point: dormant handles stay hidden until enabled. */
+body.is-mobile:not(.d-mobile-drag-mode-enabled) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .md-dragger-handle {
+    display: none;
+}
+
 /* Mobile drag mode: suppress native text selection */
 /* Obsidian phone gutters have a negative inline-start margin. Reserve a
    real rail for visible handles so they remain inside the screen. */

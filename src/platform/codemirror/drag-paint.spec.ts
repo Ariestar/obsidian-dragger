@@ -275,7 +275,7 @@ describe('mobile gesture shell', () => {
         }
     });
 
-    it('prevents native input focus and vibrates when mobile drag starts', async () => {
+    it('prevents native input focus and vibrates when drag becomes ready, not on move', async () => {
         const vibrate = vi.fn(() => true);
         const original = Object.getOwnPropertyDescriptor(navigator, 'vibrate');
         Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate });
@@ -287,8 +287,34 @@ describe('mobile gesture shell', () => {
             handle.dispatchEvent(press);
             expect(press.defaultPrevented).toBe(true);
             await settle(30);
-            window.dispatchEvent(pointer('pointermove', 20, 20, undefined, 'touch'));
+            expect(vibrate).toHaveBeenCalledTimes(1);
             expect(vibrate).toHaveBeenCalledWith(10);
+
+            window.dispatchEvent(pointer('pointermove', 20, 20, undefined, 'touch'));
+            expect(vibrate).toHaveBeenCalledTimes(1);
+        } finally {
+            view.destroy();
+            if (original) Object.defineProperty(navigator, 'vibrate', original);
+            else Reflect.deleteProperty(navigator, 'vibrate');
+        }
+    });
+
+    it('vibrates again when multi-select activates', async () => {
+        const vibrate = vi.fn(() => true);
+        const original = Object.getOwnPropertyDescriptor(navigator, 'vibrate');
+        Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate });
+        const view = makeMobileView(
+            '- item one\n- item two',
+            { mobileDragLongPressMs: 10, mouseRangeSelectLongPressMs: 30 },
+            true,
+        );
+        await nextFrame();
+        try {
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
+            handle.dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            await settle(60);
+            expect(vibrate).toHaveBeenCalledTimes(2);
+            window.dispatchEvent(pointer('pointerup', 0, 0, undefined, 'touch'));
         } finally {
             view.destroy();
             if (original) Object.defineProperty(navigator, 'vibrate', original);

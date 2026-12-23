@@ -171,8 +171,11 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         }),
         onChange: (result) => {
             for (const item of result.outputs) {
-                if (item.type === 'state_changed' && item.state.type === 'dragging' && plugin.isMobilePlatform()) {
-                    triggerMobileHapticFeedback();
+                if (
+                    item.type === 'state_changed' &&
+                    (item.state.type === 'ready_to_drag' || item.state.type === 'selecting')
+                ) {
+                    triggerHapticFeedback();
                 }
                 if (item.type === 'dropped') plugin.notifyDragDrop();
                 if (item.type === 'dropped' || item.type === 'cancelled' || item.type === 'terminal') {
@@ -361,7 +364,7 @@ function isDraggerView(view: EditorView): boolean {
     return view.dom.closest('.cm-table-widget, .table-cell-wrapper') === null;
 }
 
-function triggerMobileHapticFeedback(): void {
+function triggerHapticFeedback(): void {
     const nav = navigator as Navigator & { vibrate?: (pattern: number | number[]) => boolean };
     if (typeof nav.vibrate !== 'function') return;
     try {

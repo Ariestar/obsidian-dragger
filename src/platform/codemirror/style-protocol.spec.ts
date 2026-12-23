@@ -17,6 +17,9 @@ describe('mobile gutter layout', () => {
         expect(css).toMatch(
             /\.is-phone[^{}]*\.cm-gutters-before:has\(> \.md-dragger-gutter\)\s*\{\s*margin-inline-start: 0/,
         );
+        expect(css).toMatch(
+            /body\.is-mobile:not\(\.d-mobile-drag-mode-enabled\)[^{}]*\.md-dragger-handle\s*\{[^}]*display:\s*none/,
+        );
     });
 });
 
