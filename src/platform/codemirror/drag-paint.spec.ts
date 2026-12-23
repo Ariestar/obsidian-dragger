@@ -197,7 +197,7 @@ describe('mobile gesture shell', () => {
     const settle = (ms = 0) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
     it('keeps scrolling unlocked while a mobile press arms, and cancels when it moves', async () => {
-        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 });
+        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 }, true);
         await nextFrame();
         try {
             const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
@@ -217,6 +217,7 @@ describe('mobile gesture shell', () => {
         const plugin = mockPlugin();
         plugin.settings = { ...plugin.settings, mobileDragLongPressMs: 20 };
         plugin.isMobilePlatform = () => true;
+        plugin.isMobileDragModeEnabled = () => true;
         const openBlockMenu = vi.fn();
         plugin.openBlockMenu = openBlockMenu;
         const view = makeViewWith(plugin, '- item one\n- item two');
@@ -233,7 +234,7 @@ describe('mobile gesture shell', () => {
     });
 
     it('locks scrolling once the long press arms, and releases it on pointerup', async () => {
-        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 });
+        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 }, true);
         await nextFrame();
         try {
             const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
@@ -249,8 +250,54 @@ describe('mobile gesture shell', () => {
         }
     });
 
-    it('arms text long-press drag from a mobile row when the setting is enabled', async () => {
-        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 });
+    it('disables touching input and drag while mobile drag mode is off, but keeps the handle menu', async () => {
+        const plugin = mockPlugin();
+        plugin.settings = { ...plugin.settings, mobileDragLongPressMs: 10 };
+        plugin.isMobilePlatform = () => true;
+        const openBlockMenu = vi.fn();
+        plugin.openBlockMenu = openBlockMenu;
+        const view = makeViewWith(plugin, '- item one\n- item two');
+        await nextFrame();
+        try {
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
+            const press = pointer('pointerdown', 0, 0, undefined, 'touch');
+            handle.dispatchEvent(press);
+            expect(press.defaultPrevented).toBe(false);
+            await settle(30);
+            expect(document.body.classList.contains('d-mobile-gesture-lock')).toBe(false);
+            expect(document.body.classList.contains('d-dragging')).toBe(false);
+
+            window.dispatchEvent(pointer('pointerup', 0, 0, undefined, 'touch'));
+            await nextFrame();
+            expect(openBlockMenu).toHaveBeenCalledTimes(1);
+        } finally {
+            view.destroy();
+        }
+    });
+
+    it('prevents native input focus and vibrates when mobile drag starts', async () => {
+        const vibrate = vi.fn(() => true);
+        const original = Object.getOwnPropertyDescriptor(navigator, 'vibrate');
+        Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate });
+        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 }, true);
+        await nextFrame();
+        try {
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
+            const press = pointer('pointerdown', 0, 0, undefined, 'touch');
+            handle.dispatchEvent(press);
+            expect(press.defaultPrevented).toBe(true);
+            await settle(30);
+            window.dispatchEvent(pointer('pointermove', 20, 20, undefined, 'touch'));
+            expect(vibrate).toHaveBeenCalledWith(10);
+        } finally {
+            view.destroy();
+            if (original) Object.defineProperty(navigator, 'vibrate', original);
+            else Reflect.deleteProperty(navigator, 'vibrate');
+        }
+    });
+
+    it('arms text long-press drag from a mobile row in drag mode when the setting is enabled', async () => {
+        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 }, true);
         await nextFrame();
         try {
             vi.spyOn(view, 'posAtCoords').mockReturnValue(0);
