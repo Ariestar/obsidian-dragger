@@ -22,6 +22,7 @@ export default class DragNDropPlugin extends Plugin {
     private mobileDragModeActionByView = new WeakMap<MarkdownView, HTMLElement>();
     private readonly mobileDragModeActionEls = new Set<HTMLElement>();
     private mobileDragModeEnabled = false;
+    private readonly mobileDragModeListeners = new Set<(enabled: boolean) => void>();
     private readonly lockedDocuments = new Map<
         Document,
         { selectStart: (event: Event) => void; selectionChange: () => void }
@@ -108,6 +109,13 @@ export default class DragNDropPlugin extends Plugin {
         return Platform.isMobile;
     }
 
+    onMobileDragModeChange(listener: (enabled: boolean) => void): () => void {
+        this.mobileDragModeListeners.add(listener);
+        return () => {
+            this.mobileDragModeListeners.delete(listener);
+        };
+    }
+
     toggleMobileDragMode(): boolean {
         if (!this.settings.enableMobileTextLongPressDrag) {
             this.setMobileDragModeEnabled(false);
@@ -120,6 +128,7 @@ export default class DragNDropPlugin extends Plugin {
     private setMobileDragModeEnabled(enabled: boolean): void {
         if (this.mobileDragModeEnabled === enabled) return;
         this.mobileDragModeEnabled = enabled;
+        for (const listener of this.mobileDragModeListeners) listener(enabled);
         if (enabled) {
             this.dismissActiveMobileInput();
             this.installMobileSelectionLock();

@@ -24,6 +24,7 @@ function mockPlugin(): ObsidianDraggerHost {
         },
         isMobilePlatform: () => false,
         isMobileDragModeEnabled: () => false,
+        onMobileDragModeChange: () => () => {},
         notifyDragDrop: () => {},
         notifyPartialDrop: () => {},
         openBlockMenu: () => {},
@@ -319,6 +320,34 @@ describe('mobile gesture shell', () => {
             view.destroy();
             if (original) Object.defineProperty(navigator, 'vibrate', original);
             else Reflect.deleteProperty(navigator, 'vibrate');
+        }
+    });
+
+    it('clears multi-select when mobile drag mode is turned off', async () => {
+        const listeners = new Set<(enabled: boolean) => void>();
+        const plugin = mockPlugin();
+        plugin.settings = { ...plugin.settings, mobileDragLongPressMs: 10, mouseRangeSelectLongPressMs: 20 };
+        plugin.isMobilePlatform = () => true;
+        let dragMode = true;
+        plugin.isMobileDragModeEnabled = () => dragMode;
+        plugin.onMobileDragModeChange = (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        };
+        const view = makeViewWith(plugin, '- item one\n- item two');
+        await nextFrame();
+        try {
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
+            handle.dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            await settle(60);
+            expect(view.dom.querySelectorAll('.cm-line.md-dragger-drag-source').length).toBeGreaterThan(0);
+
+            dragMode = false;
+            for (const listener of listeners) listener(false);
+            expect(view.dom.querySelectorAll('.cm-line.md-dragger-drag-source').length).toBe(0);
+            window.dispatchEvent(pointer('pointerup', 0, 0, undefined, 'touch'));
+        } finally {
+            view.destroy();
         }
     });
 

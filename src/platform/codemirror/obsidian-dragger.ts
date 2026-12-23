@@ -3,6 +3,7 @@ import { EditorState, StateField, type Extension } from '@codemirror/state';
 import { Decoration, Direction, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import {
     HANDLE_CLASS,
+    clearDragInteraction,
     mdDragger,
     dragTransitionEffect,
     dropSeamDecoration,
@@ -56,6 +57,7 @@ export type ObsidianDraggerHost = {
     };
     isMobilePlatform(): boolean;
     isMobileDragModeEnabled(): boolean;
+    onMobileDragModeChange(listener: (enabled: boolean) => void): () => void;
     notifyDragDrop(): void;
     notifyPartialDrop(): void;
     openBlockMenu(view: EditorView, event: MouseEvent | PointerEvent, lineNumber: number): void;
@@ -194,6 +196,7 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         selectionPaint(),
         handleHover(),
         gestureShell(plugin),
+        mobileDragSelectionReset(plugin),
         externalTargetCleanup(serviceFor, services),
     ];
 }
@@ -609,6 +612,24 @@ function handleHover(): Extension {
                 this.visible?.classList.remove('is-visible');
                 this.visible = handle;
                 handle?.classList.add('is-visible');
+            }
+        },
+    );
+}
+
+function mobileDragSelectionReset(plugin: ObsidianDraggerHost): Extension {
+    return ViewPlugin.fromClass(
+        class {
+            private readonly unsubscribe: () => void;
+
+            constructor(private readonly view: EditorView) {
+                this.unsubscribe = plugin.onMobileDragModeChange((enabled) => {
+                    if (!enabled) clearDragInteraction(this.view);
+                });
+            }
+
+            destroy() {
+                this.unsubscribe();
             }
         },
     );
