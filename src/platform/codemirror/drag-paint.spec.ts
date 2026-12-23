@@ -31,9 +31,7 @@ function mockPlugin(): ObsidianDraggerHost {
     };
 }
 
-function makeView(doc: string, settingsOverrides?: Partial<ObsidianDraggerHost['settings']>): EditorView {
-    const plugin = mockPlugin();
-    if (settingsOverrides) plugin.settings = { ...plugin.settings, ...settingsOverrides };
+function makeViewWith(plugin: ObsidianDraggerHost, doc: string): EditorView {
     const parent = document.createElement('div');
     document.body.appendChild(parent);
     return new EditorView({
@@ -42,15 +40,34 @@ function makeView(doc: string, settingsOverrides?: Partial<ObsidianDraggerHost['
     });
 }
 
+function makeView(doc: string, settingsOverrides?: Partial<ObsidianDraggerHost['settings']>): EditorView {
+    const plugin = mockPlugin();
+    if (settingsOverrides) plugin.settings = { ...plugin.settings, ...settingsOverrides };
+    return makeViewWith(plugin, doc);
+}
+
+function makeMobileView(
+    doc: string,
+    settingsOverrides?: Partial<ObsidianDraggerHost['settings']>,
+    dragMode = false,
+): EditorView {
+    const plugin = mockPlugin();
+    if (settingsOverrides) plugin.settings = { ...plugin.settings, ...settingsOverrides };
+    plugin.isMobilePlatform = () => true;
+    plugin.isMobileDragModeEnabled = () => dragMode;
+    return makeViewWith(plugin, doc);
+}
+
 function pointer(
     type: string,
     x: number,
     y: number,
     modifiers?: { ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean },
+    pointerType = 'mouse',
 ): PointerEvent {
     const event = new PointerEvent(type, {
         pointerId: 1,
-        pointerType: 'mouse',
+        pointerType,
         cancelable: true,
         clientX: x,
         clientY: y,
@@ -173,6 +190,95 @@ describe('platform/codemirror nested table-cell editor', () => {
         expect(view.dom.querySelectorAll('.cm-line.md-dragger-drag-source').length).toBe(0);
         view.destroy();
         widget.remove();
+    });
+});
+
+describe('mobile gesture shell', () => {
+    const settle = (ms = 0) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+    it('keeps scrolling unlocked while a mobile press arms, and cancels when it moves', async () => {
+        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 });
+        await nextFrame();
+        try {
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
+            handle.dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            expect(document.body.classList.contains('d-mobile-gesture-lock')).toBe(false);
+
+            window.dispatchEvent(pointer('pointermove', 20, 20, undefined, 'touch'));
+            await settle(30);
+            expect(document.body.classList.contains('d-mobile-gesture-lock')).toBe(false);
+            expect(document.body.classList.contains('d-dragging')).toBe(false);
+        } finally {
+            view.destroy();
+        }
+    });
+
+    it('locks scrolling once the long press arms, and releases it on pointerup', async () => {
+        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 });
+        await nextFrame();
+        try {
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
+            handle.dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            await settle(30);
+            expect(document.body.classList.contains('d-mobile-gesture-lock')).toBe(true);
+            expect(document.body.classList.contains('d-dragging')).toBe(false);
+
+            window.dispatchEvent(pointer('pointerup', 0, 0, undefined, 'touch'));
+            expect(document.body.classList.contains('d-mobile-gesture-lock')).toBe(false);
+        } finally {
+            view.destroy();
+        }
+    });
+
+    it('arms text long-press drag from a mobile row when the setting is enabled', async () => {
+        const view = makeMobileView('- item one\n- item two', { mobileDragLongPressMs: 10 });
+        await nextFrame();
+        try {
+            vi.spyOn(view, 'posAtCoords').mockReturnValue(0);
+            vi.spyOn(view.contentDOM, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 100));
+            const line = view.dom.querySelector<HTMLElement>('.cm-line')!;
+            line.dispatchEvent(pointer('pointerdown', 20, 20, undefined, 'touch'));
+            await settle(30);
+            expect(document.body.classList.contains('d-mobile-gesture-lock')).toBe(true);
+
+            window.dispatchEvent(pointer('pointerup', 20, 20, undefined, 'touch'));
+        } finally {
+            view.destroy();
+        }
+    });
+
+    it('does not arm a row press when mobile text long-press drag is disabled', async () => {
+        const view = makeMobileView(
+            '- item one\n- item two',
+            { mobileDragLongPressMs: 10, enableMobileTextLongPressDrag: false },
+            true,
+        );
+        await nextFrame();
+        try {
+            vi.spyOn(view, 'posAtCoords').mockReturnValue(0);
+            vi.spyOn(view.contentDOM, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 100));
+            const line = view.dom.querySelector<HTMLElement>('.cm-line')!;
+            line.dispatchEvent(pointer('pointerdown', 20, 20, undefined, 'touch'));
+            await settle(30);
+            expect(document.body.classList.contains('d-mobile-gesture-lock')).toBe(false);
+            window.dispatchEvent(pointer('pointerup', 20, 20, undefined, 'touch'));
+        } finally {
+            view.destroy();
+        }
+    });
+
+    it('suppresses the native context menu for a mobile handle press', async () => {
+        const view = makeMobileView('- item one\n- item two');
+        await nextFrame();
+        try {
+            const handle = view.dom.querySelector<HTMLElement>('.md-dragger-handle')!;
+            handle.dispatchEvent(pointer('pointerdown', 0, 0, undefined, 'touch'));
+            const menu = new Event('contextmenu', { bubbles: true, cancelable: true });
+            handle.dispatchEvent(menu);
+            expect(menu.defaultPrevented).toBe(true);
+        } finally {
+            view.destroy();
+        }
     });
 });
 

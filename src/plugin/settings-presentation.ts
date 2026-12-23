@@ -16,6 +16,8 @@ export function settingsPresentation(
     state: { isMobile: boolean; mobileDragModeEnabled: boolean },
 ): SettingsPresentation {
     const visibility = settings.handleVisibility;
+    // Touch devices have no hover: the default hover mode keeps handles visible there.
+    const handlesVisible = visibility === 'always' || (state.isMobile && visibility === 'hover');
     // A right-side gutter mirrors the offset: the handle sits at the right
     // edge, so the configured shift flips sign to keep the same visual margin
     // as on the left.
@@ -34,10 +36,9 @@ export function settingsPresentation(
     }
     return {
         classes: {
-            'd-handles-always': visibility === 'always',
+            'd-handles-always': handlesVisible,
             'd-handles-hidden': visibility === 'hidden',
             'd-simple-handles': !settings.enableHandleCapsule,
-            'd-mobile-handles-hidden': state.isMobile && !settings.enableMobileTextLongPressDrag,
             'd-mobile-drag-mode-enabled': state.mobileDragModeEnabled,
         },
         attributes: {
@@ -70,6 +71,8 @@ export class SettingsPresenter {
     private readonly documents = new Set<Document>();
     private presentation: SettingsPresentation | null = null;
 
+    constructor(private readonly onDocumentPresented?: (doc: Document) => void) {}
+
     /** Presents the settings in a document hosting a Dragger editor. Cheap to repeat. */
     presentIn(doc: Document): void {
         if (this.documents.has(doc)) return;
@@ -78,6 +81,11 @@ export class SettingsPresenter {
         this.forgetClosedDocuments();
         this.documents.add(doc);
         if (this.presentation !== null) show(doc.body, this.presentation);
+        this.onDocumentPresented?.(doc);
+    }
+
+    get presentedDocuments(): readonly Document[] {
+        return [...this.documents];
     }
 
     update(presentation: SettingsPresentation): void {

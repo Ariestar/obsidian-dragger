@@ -100,6 +100,30 @@ describe('live editor settings', () => {
         expect(updateOptions).not.toHaveBeenCalled();
     });
 
+    it('locks selection in every presented editor document while mobile drag mode is on', async () => {
+        const platform = Platform as { isMobile: boolean };
+        platform.isMobile = true;
+        const frame = document.createElement('iframe');
+        try {
+            await mountedPlugin();
+            document.body.appendChild(frame);
+            const frameDoc = frame.contentDocument as Document;
+            plugin.settingsPresenter.presentIn(frameDoc);
+            const add = vi.spyOn(frameDoc, 'addEventListener');
+            const remove = vi.spyOn(frameDoc, 'removeEventListener');
+
+            plugin.toggleMobileDragMode();
+            expect(add).toHaveBeenCalledWith('selectstart', expect.any(Function), true);
+            expect(add).toHaveBeenCalledWith('selectionchange', expect.any(Function), true);
+
+            plugin.toggleMobileDragMode();
+            expect(remove).toHaveBeenCalledWith('selectstart', expect.any(Function), true);
+            expect(remove).toHaveBeenCalledWith('selectionchange', expect.any(Function), true);
+        } finally {
+            platform.isMobile = false;
+        }
+    });
+
     it('removes the mobile selection lock when long-press drag is disabled', async () => {
         const platform = Platform as { isMobile: boolean };
         platform.isMobile = true;

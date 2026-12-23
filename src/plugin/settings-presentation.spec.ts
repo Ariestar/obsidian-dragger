@@ -4,8 +4,11 @@ import { DEFAULT_SETTINGS, type DragNDropSettings } from './settings-types';
 import { SettingsPresenter, settingsPresentation } from './settings-presentation';
 
 const desktop = { isMobile: false, mobileDragModeEnabled: false };
+const mobile = { isMobile: true, mobileDragModeEnabled: false };
 const present = (settings: Partial<DragNDropSettings>) =>
     settingsPresentation({ ...DEFAULT_SETTINGS, ...settings }, desktop);
+const presentMobile = (settings: Partial<DragNDropSettings>) =>
+    settingsPresentation({ ...DEFAULT_SETTINGS, ...settings }, mobile);
 
 let frames: HTMLIFrameElement[] = [];
 afterEach(() => {
@@ -141,6 +144,18 @@ describe('settingsPresentation', () => {
         presenter.clear();
         return value;
     };
+
+    it('keeps hover-mode handles visible on mobile and independent of text long-press drag', () => {
+        expect(present({}).classes['d-handles-always']).toBe(false);
+        for (const settings of [{}, { enableMobileTextLongPressDrag: false }]) {
+            const presentation = presentMobile(settings);
+            expect(presentation.classes['d-handles-always']).toBe(true);
+            expect(presentation.classes['d-handles-hidden']).toBe(false);
+        }
+        const hidden = presentMobile({ handleVisibility: 'hidden' });
+        expect(hidden.classes['d-handles-always']).toBe(false);
+        expect(hidden.classes['d-handles-hidden']).toBe(true);
+    });
 
     it('toggles the simple handle class when the capsule handle is disabled', () => {
         expect(present({}).classes['d-simple-handles']).toBe(false);

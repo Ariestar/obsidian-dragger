@@ -353,22 +353,21 @@ body.d-handles-always .md-dragger-handle:hover {
 }
 
 /* 默认 hover：指针在该块行上时 host 加 is-visible；gutter 自身 hover 也显示 */
-body:not(.d-handles-always):not(.d-handles-hidden):not(.d-mobile-handles-hidden)
+body:not(.d-handles-always):not(.d-handles-hidden)
 .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .md-dragger-handle.is-visible,
-body:not(.d-handles-always):not(.d-handles-hidden):not(.d-mobile-handles-hidden)
+body:not(.d-handles-always):not(.d-handles-hidden)
 .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-gutter.md-dragger-gutter .cm-gutterElement:hover > .md-dragger-handle {
     opacity: 0.5;
 }
 
-body.d-handles-hidden .md-dragger-handle,
-body.d-mobile-handles-hidden .md-dragger-handle {
+body.d-handles-hidden .md-dragger-handle {
     display: none;
 }
 
 /* Mobile drag mode: suppress native text selection */
 /* Obsidian phone gutters have a negative inline-start margin. Reserve a
    real rail for visible handles so they remain inside the screen. */
-body.is-mobile:not(.d-handles-hidden):not(.d-mobile-handles-hidden) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-gutter.md-dragger-gutter {
+body.is-mobile:not(.d-handles-hidden) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-gutter.md-dragger-gutter {
     --d-mobile-gutter-width: max(22px, calc(var(--d-handle-width, var(--d-handle-size, 20px)) + 2 * max(var(--d-handle-horizontal-offset-px, 0px), -1 * var(--d-handle-horizontal-offset-px, 0px))));
     flex: 0 0 var(--d-mobile-gutter-width);
     width: var(--d-mobile-gutter-width);
@@ -376,20 +375,20 @@ body.is-mobile:not(.d-handles-hidden):not(.d-mobile-handles-hidden) .markdown-so
     max-width: var(--d-mobile-gutter-width);
 }
 
-body.is-mobile:not(.d-handles-hidden):not(.d-mobile-handles-hidden) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-gutter.md-dragger-gutter .cm-gutterElement {
+body.is-mobile:not(.d-handles-hidden) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-gutter.md-dragger-gutter .cm-gutterElement {
     width: 100%;
     min-width: 100%;
     max-width: 100%;
 }
 
-body.is-mobile:not(.d-handles-hidden):not(.d-mobile-handles-hidden) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-gutter.md-dragger-gutter .cm-gutterElement > .md-dragger-handle {
+body.is-mobile:not(.d-handles-hidden) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor .cm-gutter.md-dragger-gutter .cm-gutterElement > .md-dragger-handle {
     position: absolute;
     left: 50%;
     top: 0;
     transform: translateX(calc(-50% + var(--d-handle-horizontal-offset-px, 0px)));
 }
 
-body.is-mobile:not(.d-handles-hidden):not(.d-mobile-handles-hidden) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor:dir(rtl) .cm-gutter.md-dragger-gutter .cm-gutterElement > .md-dragger-handle {
+body.is-mobile:not(.d-handles-hidden) .markdown-source-view.mod-cm6 .cm-editor.d-root-editor:dir(rtl) .cm-gutter.md-dragger-gutter .cm-gutterElement > .md-dragger-handle {
     transform: translateX(calc(-50% - var(--d-handle-horizontal-offset-px, 0px)));
 }
 
