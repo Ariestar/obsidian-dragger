@@ -68,7 +68,7 @@ new DraggerRuntime({
 
 **Nested lists & blockquotes:** move the cursor horizontally while dragging to control indent level.
 
-**Multi-line selection:** long-press (touch) or click multiple handles to select a range, then drag the entire selection. Press **Escape** to exit multi-select.
+**Multi-line selection:** long-press a handle (desktop) or a block (touch) to enter multi-select, then drag across blocks or click/tap blocks to adjust the selection. To drag the selected group on desktop, press and hold a selected block until drag-ready (about 700 ms by default), then drag; a quick click only toggles that block. Press **Escape** to exit multi-select.
 
 **Mobile text long-press drag:** turn on drag mode from the view action (hand icon), then long-press a text line or rendered block content to drag a single block directly without reaching for the left handle.
 
