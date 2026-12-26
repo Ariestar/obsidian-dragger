@@ -1,9 +1,18 @@
 import { editorInfoField, setIcon, type App } from 'obsidian';
-import { EditorState, StateField, type Extension } from '@codemirror/state';
-import { Decoration, Direction, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { EditorState, type Range, StateField, type Extension } from '@codemirror/state';
+import {
+    Decoration,
+    Direction,
+    EditorView,
+    ViewPlugin,
+    type DecorationSet,
+    type ViewUpdate,
+    WidgetType,
+} from '@codemirror/view';
 import {
     HANDLE_CLASS,
     clearDragInteraction,
+    setDragSelection,
     mdDragger,
     dragTransitionEffect,
     dropSeamDecoration,
@@ -18,9 +27,14 @@ import {
     type MdDraggerCodeMirrorOptions,
 } from 'md-dragger/adapter/codemirror';
 import {
+    type Block,
     BlockType,
+    type BlockSelection,
+    type Doc,
     detectBlock,
     isLineNumberInRanges,
+    selectBlocks,
+    selectBlocksInLineRanges,
     selectionLineRanges,
     selectOne,
     type DropPosition,
@@ -34,6 +48,7 @@ import {
     DRAGGING_COPY_BODY_CLASS,
     MOBILE_GESTURE_LOCK_CLASS,
     ROOT_EDITOR_CLASS,
+    SELECTION_GRIP_CLASS,
 } from '../../shared/dom-selectors';
 import { blockIcon } from '../../shared/block-icons';
 
@@ -130,12 +145,13 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         enabled: isDraggerView,
         locate: (view) => ({
             sourceLineFromInput: (input) => {
+                const target = elementTarget(input.native);
+                if (target?.closest(`.${SELECTION_GRIP_CLASS}`)) return null;
                 // Adapter already resolves handle → data-block-start.
                 // Mobile text-row dragging is active only while drag mode is on.
                 const fromHandle = handleSourceLineFromInput(view, input);
                 if (!plugin.isMobilePlatform() || fromHandle !== null) return fromHandle;
                 if (!plugin.isMobileDragModeEnabled() || !plugin.settings.enableMobileTextLongPressDrag) return null;
-                const target = elementTarget(input.native);
                 if (target && !view.dom.contains(target)) return null;
                 return lineAtPoint(view, input.point);
             },
@@ -197,6 +213,7 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         handleHover(),
         gestureShell(plugin),
         mobileDragSelectionReset(plugin),
+        mobileSelectionGrips(plugin),
         externalTargetCleanup(serviceFor, services),
     ];
 }
@@ -380,8 +397,10 @@ function triggerHapticFeedback(): void {
 function gestureConfig(plugin: ObsidianDraggerHost) {
     const mobile = plugin.isMobilePlatform();
     const moveThreshold = mobile ? 8 : 4;
+    const selectionMode: 'blocks' | 'range' = mobile ? 'blocks' : 'range';
     return {
         dragEnabled: !mobile || plugin.isMobileDragModeEnabled(),
+        selectionMode,
         dragArmMs: mobile ? plugin.settings.mobileDragLongPressMs : 0,
         multiSelectMs: plugin.settings.mouseRangeSelectLongPressMs,
         dragStartMoveThresholdPx: moveThreshold,
@@ -617,6 +636,212 @@ function handleHover(): Extension {
     );
 }
 
+type SelectionSegment = { startLine: number; endLine: number };
+
+type MobileSelectionState = {
+    selection: BlockSelection | null;
+    selecting: boolean;
+    decorations: DecorationSet;
+};
+
+function hasNonBlankLineBetween(doc: Doc, endLine: number, startLine: number): boolean {
+    for (let line = endLine + 1; line < startLine; line++) {
+        if (doc.line(line).text.trim().length > 0) return true;
+    }
+    return false;
+}
+
+function selectionSegmentsForGrips(doc: Doc, selection: BlockSelection): SelectionSegment[] {
+    const blocks = [...selection.blocks].sort(
+        (a, b) => a.lines.startLine - b.lines.startLine || a.lines.endLine - b.lines.endLine,
+    );
+    const segments: SelectionSegment[] = [];
+    for (const block of blocks) {
+        const last = segments[segments.length - 1];
+        if (
+            last &&
+            (block.lines.startLine <= last.endLine || !hasNonBlankLineBetween(doc, last.endLine, block.lines.startLine))
+        ) {
+            last.endLine = Math.max(last.endLine, block.lines.endLine);
+        } else {
+            segments.push({ startLine: block.lines.startLine, endLine: block.lines.endLine });
+        }
+    }
+    return segments;
+}
+
+function blockAtOrNearest(doc: Doc, line: number, tabSize: number): Block | null {
+    const bounded = Math.max(1, Math.min(doc.lines, line));
+    const direct = detectBlock(doc, bounded, { tabSize });
+    if (direct) return direct;
+    for (let offset = 1; offset < doc.lines; offset++) {
+        if (bounded - offset >= 1) {
+            const above = detectBlock(doc, bounded - offset, { tabSize });
+            if (above) return above;
+        }
+        if (bounded + offset <= doc.lines) {
+            const below = detectBlock(doc, bounded + offset, { tabSize });
+            if (below) return below;
+        }
+    }
+    return null;
+}
+
+function selectionAfterGripDrag(
+    doc: Doc,
+    selection: BlockSelection,
+    edge: 'top' | 'bottom',
+    segment: SelectionSegment,
+    line: number,
+    tabSize: number,
+): BlockSelection | null {
+    const target = blockAtOrNearest(doc, line, tabSize);
+    if (!target) return null;
+    const anchor = blockAtOrNearest(doc, edge === 'top' ? segment.endLine : segment.startLine, tabSize);
+    if (!anchor) return null;
+    let startLine: number;
+    let endLine: number;
+    if (edge === 'top') {
+        const clamped = target.lines.startLine > anchor.lines.startLine ? anchor : target;
+        startLine = Math.min(clamped.lines.startLine, anchor.lines.startLine);
+        endLine = Math.max(clamped.lines.endLine, anchor.lines.endLine);
+    } else {
+        const clamped = target.lines.startLine < anchor.lines.startLine ? anchor : target;
+        startLine = Math.min(anchor.lines.startLine, clamped.lines.startLine);
+        endLine = Math.max(anchor.lines.endLine, clamped.lines.endLine);
+    }
+    const range = selectBlocksInLineRanges(doc, [{ startLine, endLine }], { tabSize });
+    const others = selection.blocks.filter(
+        (block) => block.lines.startLine < segment.startLine || block.lines.endLine > segment.endLine,
+    );
+    return selectBlocks([...others, ...range.blocks]);
+}
+
+function startSelectionGripDrag(
+    view: EditorView,
+    field: StateField<MobileSelectionState>,
+    edge: 'top' | 'bottom',
+    segment: SelectionSegment,
+    event: PointerEvent,
+): void {
+    const win = view.dom.ownerDocument.defaultView;
+    if (!win) return;
+    const pointerId = event.pointerId;
+    const tabSize = view.state.facet(EditorState.tabSize);
+    const move = (moveEvent: PointerEvent) => {
+        if (moveEvent.pointerId !== pointerId) return;
+        moveEvent.preventDefault();
+        const line = lineAtPoint(view, { x: moveEvent.clientX, y: moveEvent.clientY });
+        if (line === null) return;
+        const current = view.state.field(field).selection;
+        if (!current) return;
+        const next = selectionAfterGripDrag(view.state.doc, current, edge, segment, line, tabSize);
+        if (next) setDragSelection(view, next);
+    };
+    const end = (endEvent: PointerEvent) => {
+        if (endEvent.pointerId !== pointerId) return;
+        win.removeEventListener('pointermove', move, true);
+        win.removeEventListener('pointerup', end, true);
+        win.removeEventListener('pointercancel', end, true);
+    };
+    win.addEventListener('pointermove', move, { capture: true, passive: false });
+    win.addEventListener('pointerup', end, true);
+    win.addEventListener('pointercancel', end, true);
+}
+
+function mobileSelectionGrips(plugin: ObsidianDraggerHost): Extension {
+    let field!: StateField<MobileSelectionState>;
+
+    class SelectionGripWidget extends WidgetType {
+        constructor(
+            readonly edge: 'top' | 'bottom',
+            readonly segment: SelectionSegment,
+        ) {
+            super();
+        }
+
+        eq(other: WidgetType): boolean {
+            return (
+                other instanceof SelectionGripWidget &&
+                other.edge === this.edge &&
+                other.segment.startLine === this.segment.startLine &&
+                other.segment.endLine === this.segment.endLine
+            );
+        }
+
+        ignoreEvent(): boolean {
+            return false;
+        }
+
+        toDOM(view: EditorView): HTMLElement {
+            const el = view.dom.ownerDocument.win.createDiv();
+            el.className = `${SELECTION_GRIP_CLASS} ${SELECTION_GRIP_CLASS}-${this.edge}`;
+            el.setAttribute('aria-label', this.edge === 'top' ? 'Adjust selection start' : 'Adjust selection end');
+            el.addEventListener('pointerdown', (event) => {
+                if (event.pointerType === 'mouse' && event.button !== 0) return;
+                event.preventDefault();
+                event.stopPropagation();
+                startSelectionGripDrag(view, field, this.edge, this.segment, event);
+            });
+            return el;
+        }
+    }
+
+    const buildDecorations = (
+        state: EditorState,
+        selection: BlockSelection | null,
+        selecting: boolean,
+    ): DecorationSet => {
+        if (!selecting || !selection || !plugin.isMobilePlatform() || !plugin.isMobileDragModeEnabled()) {
+            return Decoration.none;
+        }
+        const decorations: Range<Decoration>[] = [];
+        for (const segment of selectionSegmentsForGrips(state.doc, selection)) {
+            if (segment.startLine < 1 || segment.endLine > state.doc.lines) continue;
+            decorations.push(
+                Decoration.widget({ widget: new SelectionGripWidget('top', segment), side: -1 }).range(
+                    state.doc.line(segment.startLine).from,
+                ),
+            );
+            decorations.push(
+                Decoration.widget({ widget: new SelectionGripWidget('bottom', segment), side: 1 }).range(
+                    state.doc.line(segment.endLine).from,
+                ),
+            );
+        }
+        return Decoration.set(decorations);
+    };
+
+    field = StateField.define<MobileSelectionState>({
+        create: () => ({ selection: null, selecting: false, decorations: Decoration.none }),
+        update(previous, tr) {
+            let selecting = previous.selecting;
+            let selection = previous.selection;
+            for (const effect of tr.effects) {
+                if (!effect.is(dragTransitionEffect)) continue;
+                for (const output of effect.value.outputs) {
+                    if (output.type === 'state_changed') {
+                        selecting = output.state.type === 'selecting';
+                        if (!selecting) selection = null;
+                    } else if (output.type === 'selection_changed') {
+                        selection = selecting ? output.selection : null;
+                    } else if (output.type === 'cancelled' || output.type === 'terminal' || output.type === 'dropped') {
+                        selecting = false;
+                        selection = null;
+                    }
+                }
+            }
+            return {
+                selection,
+                selecting,
+                decorations: buildDecorations(tr.state, selection, selecting),
+            };
+        },
+        provide: (f) => EditorView.decorations.from(f, (value) => value.decorations),
+    });
+    return field;
+}
+
 function mobileDragSelectionReset(plugin: ObsidianDraggerHost): Extension {
     return ViewPlugin.fromClass(
         class {
@@ -642,11 +867,13 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
         class {
             private lastPress: { event: PointerEvent; onHandle: boolean; onText: boolean } | null = null;
             private lockedDocument: Document | null = null;
+            private selecting = false;
             private readonly onPointerDown = (e: PointerEvent) => {
                 // Nested table-cell editors are not dragger views: never
                 // record a press or (mobile) block their pointer handling.
                 if (!isDraggerView(this.view)) return;
                 const target = elementTarget(e);
+                if (target?.closest(`.${SELECTION_GRIP_CLASS}`)) return;
                 const onHandle = target?.closest(`.${HANDLE_CLASS}`) != null;
                 // Only a short press that started on a handle may open the
                 // block menu — cancels from Escape or presses on non-handle
@@ -668,7 +895,7 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
                 if (handlePress) {
                     e.preventDefault();
                     this.view.focus();
-                } else if (plugin.isMobilePlatform() && plugin.isMobileDragModeEnabled()) {
+                } else if (plugin.isMobilePlatform() && plugin.isMobileDragModeEnabled() && !this.selecting) {
                     e.preventDefault();
                 }
             };
@@ -720,7 +947,8 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
                 for (const output of outputs) {
                     if (output.type === 'state_changed') {
                         const t = output.state.type;
-                        this.setLock(t === 'ready_to_drag' || t === 'dragging' || t === 'selecting');
+                        this.selecting = t === 'selecting';
+                        this.setLock(t === 'ready_to_drag' || t === 'dragging');
                         this.view.dom.ownerDocument.body.classList.toggle(DRAGGING_BODY_CLASS, t === 'dragging');
                         if (t !== 'dragging') {
                             this.view.dom.ownerDocument.body.classList.remove(DRAGGING_COPY_BODY_CLASS);
