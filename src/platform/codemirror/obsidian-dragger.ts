@@ -676,6 +676,7 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
                 e.preventDefault();
             };
             private readonly onFocusIn = (e: FocusEvent) => {
+                if (!isDraggerView(this.view)) return;
                 if (!plugin.isMobilePlatform() || !plugin.isMobileDragModeEnabled()) return;
                 const target = e.target as HTMLElement | null;
                 if (target && typeof target.closest === 'function' && target.closest('.cm-content')) target.blur();

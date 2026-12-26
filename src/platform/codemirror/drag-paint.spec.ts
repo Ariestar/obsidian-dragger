@@ -165,6 +165,27 @@ describe('platform/codemirror nested table-cell editor', () => {
         view.destroy();
     });
 
+    it('does not blur content focused inside a nested table-cell editor in drag mode', async () => {
+        const plugin = mockPlugin();
+        plugin.isMobilePlatform = () => true;
+        plugin.isMobileDragModeEnabled = () => true;
+        const parent = tableCellEditorParent();
+        const view = new EditorView({
+            state: EditorState.create({ doc: 'cell text', extensions: dragHandleExtension(plugin) }),
+            parent,
+        });
+        try {
+            await nextFrame();
+            const content = view.dom.querySelector<HTMLElement>('.cm-content')!;
+            const blur = vi.spyOn(content, 'blur');
+            content.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+            expect(blur).not.toHaveBeenCalled();
+        } finally {
+            view.destroy();
+            parent.closest('.cm-table-widget')?.remove();
+        }
+    });
+
     it('ignores presses after a detached mount is attached into the table widget', async () => {
         // Obsidian constructs the cell editor detached and only then appends
         // it into the table widget, so the enabled predicate is false only
