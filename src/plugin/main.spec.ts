@@ -124,7 +124,7 @@ describe('live editor settings', () => {
         }
     });
 
-    it('removes the mobile selection lock when long-press drag is disabled', async () => {
+    it('keeps drag mode when only mobile text long-press drag is disabled', async () => {
         const platform = Platform as { isMobile: boolean };
         platform.isMobile = true;
         try {
@@ -134,6 +134,30 @@ describe('live editor settings', () => {
             expect(document.body.classList.contains('d-mobile-drag-mode-enabled')).toBe(true);
 
             plugin.settings.enableMobileTextLongPressDrag = false;
+            await plugin.saveSettings();
+
+            expect(document.body.classList.contains('d-mobile-drag-mode-enabled')).toBe(true);
+            expect(remove).not.toHaveBeenCalledWith('selectstart', expect.any(Function), true);
+
+            expect(plugin.toggleMobileDragMode()).toBe(false);
+            expect(remove).toHaveBeenCalledWith('selectstart', expect.any(Function), true);
+            expect(remove).toHaveBeenCalledWith('selectionchange', expect.any(Function), true);
+            expect(document.body.classList.contains('d-mobile-drag-mode-enabled')).toBe(false);
+        } finally {
+            platform.isMobile = false;
+        }
+    });
+
+    it('disables drag mode when the view action toggle is disabled', async () => {
+        const platform = Platform as { isMobile: boolean };
+        platform.isMobile = true;
+        try {
+            await mountedPlugin();
+            const remove = vi.spyOn(document, 'removeEventListener');
+            plugin.toggleMobileDragMode();
+            expect(document.body.classList.contains('d-mobile-drag-mode-enabled')).toBe(true);
+
+            plugin.settings.mobileDragModeToggleEnabled = false;
             await plugin.saveSettings();
 
             expect(remove).toHaveBeenCalledWith('selectstart', expect.any(Function), true);

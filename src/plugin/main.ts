@@ -65,7 +65,7 @@ export default class DragNDropPlugin extends Plugin {
     }
 
     applySettings() {
-        if (!this.settings.enableMobileTextLongPressDrag && this.mobileDragModeEnabled) {
+        if (!this.settings.mobileDragModeToggleEnabled && this.mobileDragModeEnabled) {
             this.setMobileDragModeEnabled(false);
             return;
         }
@@ -117,7 +117,7 @@ export default class DragNDropPlugin extends Plugin {
     }
 
     toggleMobileDragMode(): boolean {
-        if (!this.settings.enableMobileTextLongPressDrag) {
+        if (!this.settings.mobileDragModeToggleEnabled) {
             this.setMobileDragModeEnabled(false);
             return false;
         }
@@ -276,6 +276,6 @@ export default class DragNDropPlugin extends Plugin {
     }
 
     private isMobileDragModeToggleEnabled(): boolean {
-        return this.settings.enableMobileTextLongPressDrag && this.settings.mobileDragModeToggleEnabled;
+        return this.settings.mobileDragModeToggleEnabled;
     }
 }
