@@ -13,23 +13,20 @@ import { t } from './i18n';
 export default class DragNDropPlugin extends Plugin {
     settings: DragNDropSettings;
     // The editor extension hands it each document that hosts an editor.
-    readonly settingsPresenter = new SettingsPresenter();
+    readonly settingsPresenter = new SettingsPresenter({
+        onDocumentPresented: (doc) => this.watchEditorDocument(doc),
+        onDocumentRemoved: (doc) => this.unlockDocument(doc),
+    });
     private readonly editorExtensions: Extension[] = [];
     private appliedGutterPosition?: DragNDropSettings['handleGutterPosition'];
     private mobileDragModeActionByView = new WeakMap<MarkdownView, HTMLElement>();
     private readonly mobileDragModeActionEls = new Set<HTMLElement>();
     private mobileDragModeEnabled = false;
-    // Suppress native caret/text selection while mobile drag mode is on.
-    // Scroll/pan is NOT locked for the whole mode — only during active gesture
-    // (see mobile gesture lock class driven by state_changed).
-    private readonly onSelectStartWhileDragMode = (event: Event) => {
-        if (!this.mobileDragModeEnabled) return;
-        event.preventDefault();
-    };
-    private readonly onSelectionChangeWhileDragMode = () => {
-        if (!this.mobileDragModeEnabled) return;
-        this.clearNativeSelection();
-    };
+    private readonly mobileDragModeListeners = new Set<(enabled: boolean) => void>();
+    private readonly lockedDocuments = new Map<
+        Document,
+        { selectStart: (event: Event) => void; selectionChange: () => void }
+    >();
 
     async onload() {
         await this.loadSettings();
@@ -68,7 +65,7 @@ export default class DragNDropPlugin extends Plugin {
     }
 
     applySettings() {
-        if (!this.settings.enableMobileTextLongPressDrag && this.mobileDragModeEnabled) {
+        if (!this.settings.mobileDragModeToggleEnabled && this.mobileDragModeEnabled) {
             this.setMobileDragModeEnabled(false);
             return;
         }
@@ -112,8 +109,15 @@ export default class DragNDropPlugin extends Plugin {
         return Platform.isMobile;
     }
 
+    onMobileDragModeChange(listener: (enabled: boolean) => void): () => void {
+        this.mobileDragModeListeners.add(listener);
+        return () => {
+            this.mobileDragModeListeners.delete(listener);
+        };
+    }
+
     toggleMobileDragMode(): boolean {
-        if (!this.settings.enableMobileTextLongPressDrag) {
+        if (!this.settings.mobileDragModeToggleEnabled) {
             this.setMobileDragModeEnabled(false);
             return false;
         }
@@ -124,6 +128,7 @@ export default class DragNDropPlugin extends Plugin {
     private setMobileDragModeEnabled(enabled: boolean): void {
         if (this.mobileDragModeEnabled === enabled) return;
         this.mobileDragModeEnabled = enabled;
+        for (const listener of this.mobileDragModeListeners) listener(enabled);
         if (enabled) {
             this.dismissActiveMobileInput();
             this.installMobileSelectionLock();
@@ -134,22 +139,46 @@ export default class DragNDropPlugin extends Plugin {
         this.syncMobileDragModeActionIcons();
     }
 
+    private watchEditorDocument(doc: Document): void {
+        if (this.mobileDragModeEnabled) this.lockDocument(doc);
+    }
+
+    private lockDocument(doc: Document): void {
+        if (this.lockedDocuments.has(doc)) return;
+        // Capture phase so we win over editor selection handlers.
+        const selectStart = (event: Event) => {
+            if (this.mobileDragModeEnabled) event.preventDefault();
+        };
+        const selectionChange = () => {
+            if (this.mobileDragModeEnabled) this.clearNativeSelection(doc);
+        };
+        this.lockedDocuments.set(doc, { selectStart, selectionChange });
+        doc.addEventListener('selectstart', selectStart, true);
+        doc.addEventListener('selectionchange', selectionChange, true);
+    }
+
     private installMobileSelectionLock(): void {
         if (!Platform.isMobile) return;
-        // Capture phase so we win over editor selection handlers.
-        activeDocument.addEventListener('selectstart', this.onSelectStartWhileDragMode, true);
-        activeDocument.addEventListener('selectionchange', this.onSelectionChangeWhileDragMode, true);
-        this.clearNativeSelection();
+        this.lockDocument(activeDocument);
+        for (const doc of this.settingsPresenter.presentedDocuments) this.lockDocument(doc);
+        this.clearNativeSelection(activeDocument);
+    }
+
+    private unlockDocument(doc: Document): void {
+        const handlers = this.lockedDocuments.get(doc);
+        if (!handlers) return;
+        doc.removeEventListener('selectstart', handlers.selectStart, true);
+        doc.removeEventListener('selectionchange', handlers.selectionChange, true);
+        this.lockedDocuments.delete(doc);
     }
 
     private removeMobileSelectionLock(): void {
-        activeDocument.removeEventListener('selectstart', this.onSelectStartWhileDragMode, true);
-        activeDocument.removeEventListener('selectionchange', this.onSelectionChangeWhileDragMode, true);
+        for (const doc of [...this.lockedDocuments.keys()]) this.unlockDocument(doc);
     }
 
-    private clearNativeSelection(): void {
+    private clearNativeSelection(doc: Document = activeDocument): void {
         try {
-            const selection = activeWindow.getSelection?.() ?? window.getSelection?.();
+            const selection = doc.defaultView?.getSelection?.();
             if (selection && selection.rangeCount > 0) selection.removeAllRanges();
         } catch {
             // ignore selection clear failures on limited mobile webviews
@@ -247,6 +276,6 @@ export default class DragNDropPlugin extends Plugin {
     }
 
     private isMobileDragModeToggleEnabled(): boolean {
-        return this.settings.enableMobileTextLongPressDrag && this.settings.mobileDragModeToggleEnabled;
+        return this.settings.mobileDragModeToggleEnabled;
     }
 }

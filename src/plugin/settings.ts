@@ -286,7 +286,7 @@ export class DragNDropSettingTab extends PluginSettingTab {
                 step: range.step,
             },
         });
-        const mobileOnly = () => Platform.isMobile && this.plugin.settings.enableMobileTextLongPressDrag;
+        const mobileOnly = () => Platform.isMobile;
         const menuList = (
             listId: BlockMenuListId,
             items: SettingGroupItem[],

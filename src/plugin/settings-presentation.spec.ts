@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, type DragNDropSettings } from './settings-types';
 import { SettingsPresenter, settingsPresentation } from './settings-presentation';
 
 const desktop = { isMobile: false, mobileDragModeEnabled: false };
+const mobile = { isMobile: true, mobileDragModeEnabled: false };
 const present = (settings: Partial<DragNDropSettings>) =>
     settingsPresentation({ ...DEFAULT_SETTINGS, ...settings }, desktop);
+const presentMobile = (settings: Partial<DragNDropSettings>) =>
+    settingsPresentation({ ...DEFAULT_SETTINGS, ...settings }, mobile);
 
 let frames: HTMLIFrameElement[] = [];
 afterEach(() => {
@@ -96,6 +99,18 @@ describe('SettingsPresenter', () => {
         presenter.clear();
     });
 
+    it('notifies its observer when a closed document is forgotten', () => {
+        const removed = vi.fn();
+        const presenter = new SettingsPresenter({ onDocumentRemoved: removed });
+        const card = closableDocument();
+        presenter.presentIn(card.doc);
+        card.close();
+
+        expect(presenter.presentedDocuments).toEqual([]);
+        expect(removed).toHaveBeenCalledWith(card.doc);
+        presenter.clear();
+    });
+
     it('lets go of a closed document once another document is presented', () => {
         // Every card edit gets a fresh iframe document, discarded when editing stops.
         const presenter = new SettingsPresenter();
@@ -141,6 +156,18 @@ describe('settingsPresentation', () => {
         presenter.clear();
         return value;
     };
+
+    it('keeps hover-mode handles visible on mobile and independent of text long-press drag', () => {
+        expect(present({}).classes['d-handles-always']).toBe(false);
+        for (const settings of [{}, { enableMobileTextLongPressDrag: false }]) {
+            const presentation = presentMobile(settings);
+            expect(presentation.classes['d-handles-always']).toBe(true);
+            expect(presentation.classes['d-handles-hidden']).toBe(false);
+        }
+        const hidden = presentMobile({ handleVisibility: 'hidden' });
+        expect(hidden.classes['d-handles-always']).toBe(false);
+        expect(hidden.classes['d-handles-hidden']).toBe(true);
+    });
 
     it('toggles the simple handle class when the capsule handle is disabled', () => {
         expect(present({}).classes['d-simple-handles']).toBe(false);

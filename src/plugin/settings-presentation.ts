@@ -16,6 +16,8 @@ export function settingsPresentation(
     state: { isMobile: boolean; mobileDragModeEnabled: boolean },
 ): SettingsPresentation {
     const visibility = settings.handleVisibility;
+    // Touch devices have no hover: the default hover mode keeps handles visible there.
+    const handlesVisible = visibility === 'always' || (state.isMobile && visibility === 'hover');
     // A right-side gutter mirrors the offset: the handle sits at the right
     // edge, so the configured shift flips sign to keep the same visual margin
     // as on the left.
@@ -34,10 +36,9 @@ export function settingsPresentation(
     }
     return {
         classes: {
-            'd-handles-always': visibility === 'always',
+            'd-handles-always': handlesVisible,
             'd-handles-hidden': visibility === 'hidden',
             'd-simple-handles': !settings.enableHandleCapsule,
-            'd-mobile-handles-hidden': state.isMobile && !settings.enableMobileTextLongPressDrag,
             'd-mobile-drag-mode-enabled': state.mobileDragModeEnabled,
         },
         attributes: {
@@ -66,9 +67,16 @@ export function settingsPresentation(
  * pop-out window, and each canvas card's iframe. Obsidian mirrors only part of the main body into card iframes, so
  * each document is presented directly.
  */
+export type SettingsPresenterObserver = {
+    onDocumentPresented?: (doc: Document) => void;
+    onDocumentRemoved?: (doc: Document) => void;
+};
+
 export class SettingsPresenter {
     private readonly documents = new Set<Document>();
     private presentation: SettingsPresentation | null = null;
+
+    constructor(private readonly observer: SettingsPresenterObserver = {}) {}
 
     /** Presents the settings in a document hosting a Dragger editor. Cheap to repeat. */
     presentIn(doc: Document): void {
@@ -78,6 +86,12 @@ export class SettingsPresenter {
         this.forgetClosedDocuments();
         this.documents.add(doc);
         if (this.presentation !== null) show(doc.body, this.presentation);
+        this.observer.onDocumentPresented?.(doc);
+    }
+
+    get presentedDocuments(): readonly Document[] {
+        this.forgetClosedDocuments();
+        return [...this.documents];
     }
 
     update(presentation: SettingsPresentation): void {
@@ -97,14 +111,18 @@ export class SettingsPresenter {
                 for (const name of Object.keys(presentation.cssProps)) body.style.removeProperty(name);
             }
         }
+        const documents = [...this.documents];
         this.documents.clear();
         this.presentation = null;
+        for (const doc of documents) this.observer.onDocumentRemoved?.(doc);
     }
 
     // A closed pop-out window, or a card that stopped editing.
     private forgetClosedDocuments(): void {
         for (const doc of this.documents) {
-            if (doc.defaultView === null) this.documents.delete(doc);
+            if (doc.defaultView !== null) continue;
+            this.documents.delete(doc);
+            this.observer.onDocumentRemoved?.(doc);
         }
     }
 }

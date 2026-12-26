@@ -3,6 +3,7 @@ import { EditorState, StateField, type Extension } from '@codemirror/state';
 import { Decoration, Direction, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import {
     HANDLE_CLASS,
+    clearDragInteraction,
     mdDragger,
     dragTransitionEffect,
     dropSeamDecoration,
@@ -49,12 +50,14 @@ export type ObsidianDraggerHost = {
         enableMultiLineSelection: boolean;
         mouseRangeSelectLongPressMs: number;
         mobileDragLongPressMs: number;
+        enableMobileTextLongPressDrag: boolean;
         autoScrollEdgeZonePx: number;
         autoScrollMaxSpeedPx: number;
         handleGutterPosition: 'left' | 'right';
     };
     isMobilePlatform(): boolean;
     isMobileDragModeEnabled(): boolean;
+    onMobileDragModeChange(listener: (enabled: boolean) => void): () => void;
     notifyDragDrop(): void;
     notifyPartialDrop(): void;
     openBlockMenu(view: EditorView, event: MouseEvent | PointerEvent, lineNumber: number): void;
@@ -128,12 +131,10 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         locate: (view) => ({
             sourceLineFromInput: (input) => {
                 // Adapter already resolves handle → data-block-start.
-                // Host only adds mobile row-as-handle.
-                if (!plugin.isMobilePlatform() || !plugin.isMobileDragModeEnabled()) {
-                    return handleSourceLineFromInput(view, input);
-                }
+                // Mobile text-row dragging is active only while drag mode is on.
                 const fromHandle = handleSourceLineFromInput(view, input);
-                if (fromHandle !== null) return fromHandle;
+                if (!plugin.isMobilePlatform() || fromHandle !== null) return fromHandle;
+                if (!plugin.isMobileDragModeEnabled() || !plugin.settings.enableMobileTextLongPressDrag) return null;
                 const target = elementTarget(input.native);
                 if (target && !view.dom.contains(target)) return null;
                 return lineAtPoint(view, input.point);
@@ -172,6 +173,12 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         }),
         onChange: (result) => {
             for (const item of result.outputs) {
+                if (
+                    item.type === 'state_changed' &&
+                    (item.state.type === 'ready_to_drag' || item.state.type === 'selecting')
+                ) {
+                    triggerHapticFeedback();
+                }
                 if (item.type === 'dropped') plugin.notifyDragDrop();
                 if (item.type === 'dropped' || item.type === 'cancelled' || item.type === 'terminal') {
                     for (const service of services) service.clear();
@@ -189,6 +196,7 @@ export function dragHandleExtension(plugin: ObsidianDraggerHost): Extension {
         selectionPaint(),
         handleHover(),
         gestureShell(plugin),
+        mobileDragSelectionReset(plugin),
         externalTargetCleanup(serviceFor, services),
     ];
 }
@@ -359,13 +367,25 @@ function isDraggerView(view: EditorView): boolean {
     return view.dom.closest('.cm-table-widget, .table-cell-wrapper') === null;
 }
 
+function triggerHapticFeedback(): void {
+    const nav = navigator as Navigator & { vibrate?: (pattern: number | number[]) => boolean };
+    if (typeof nav.vibrate !== 'function') return;
+    try {
+        nav.vibrate(10);
+    } catch {
+        // Some Android WebViews expose vibrate but reject it without permission.
+    }
+}
+
 function gestureConfig(plugin: ObsidianDraggerHost) {
     const mobile = plugin.isMobilePlatform();
+    const moveThreshold = mobile ? 8 : 4;
     return {
+        dragEnabled: !mobile || plugin.isMobileDragModeEnabled(),
         dragArmMs: mobile ? plugin.settings.mobileDragLongPressMs : 0,
         multiSelectMs: plugin.settings.mouseRangeSelectLongPressMs,
-        dragStartMoveThresholdPx: mobile ? 8 : 4,
-        dragCancelMoveThresholdPx: Number.POSITIVE_INFINITY,
+        dragStartMoveThresholdPx: moveThreshold,
+        dragCancelMoveThresholdPx: moveThreshold,
         multiSelectEnabled: plugin.settings.enableMultiLineSelection !== false,
     };
 }
@@ -597,23 +617,49 @@ function handleHover(): Extension {
     );
 }
 
+function mobileDragSelectionReset(plugin: ObsidianDraggerHost): Extension {
+    return ViewPlugin.fromClass(
+        class {
+            private readonly unsubscribe: () => void;
+
+            constructor(private readonly view: EditorView) {
+                this.unsubscribe = plugin.onMobileDragModeChange((enabled) => {
+                    if (!enabled) clearDragInteraction(this.view);
+                });
+            }
+
+            destroy() {
+                this.unsubscribe();
+            }
+        },
+    );
+}
+
 // Drag-state classes and the touch-move lock go on the document that contains
 // the editor: the main window's, a pop-out window's, or a canvas card's iframe.
 function gestureShell(plugin: ObsidianDraggerHost): Extension {
     return ViewPlugin.fromClass(
         class {
-            private lastPress: { event: PointerEvent; onHandle: boolean } | null = null;
+            private lastPress: { event: PointerEvent; onHandle: boolean; onText: boolean } | null = null;
             private lockedDocument: Document | null = null;
             private readonly onPointerDown = (e: PointerEvent) => {
                 // Nested table-cell editors are not dragger views: never
                 // record a press or (mobile) block their pointer handling.
                 if (!isDraggerView(this.view)) return;
+                const target = elementTarget(e);
+                const onHandle = target?.closest(`.${HANDLE_CLASS}`) != null;
                 // Only a short press that started on a handle may open the
                 // block menu — cancels from Escape or presses on non-handle
                 // space must not.
                 this.lastPress = {
                     event: e,
-                    onHandle: elementTarget(e)?.closest(`.${HANDLE_CLASS}`) != null,
+                    onHandle,
+                    onText:
+                        plugin.isMobilePlatform() &&
+                        plugin.isMobileDragModeEnabled() &&
+                        plugin.settings.enableMobileTextLongPressDrag &&
+                        !!target &&
+                        this.view.dom.contains(target),
                 };
                 // A handle press belongs to Dragger. Obsidian's compatibility mousedown
                 // otherwise resets the selection after mouseup and drops indent marks
@@ -629,15 +675,25 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
             private readonly onTouchMove = (e: TouchEvent) => {
                 e.preventDefault();
             };
-            private readonly onContextMenu = (e: Event) => {
+            private readonly onFocusIn = (e: FocusEvent) => {
                 if (!isDraggerView(this.view)) return;
                 if (!plugin.isMobilePlatform() || !plugin.isMobileDragModeEnabled()) return;
+                const target = e.target as HTMLElement | null;
+                if (target && typeof target.closest === 'function' && target.closest('.cm-content')) target.blur();
+            };
+            private readonly onContextMenu = (e: Event) => {
+                if (!isDraggerView(this.view)) return;
+                if (!plugin.isMobilePlatform()) return;
+                if (!plugin.isMobileDragModeEnabled() && !this.lastPress?.onHandle && !this.lastPress?.onText) {
+                    return;
+                }
                 e.preventDefault();
             };
 
             constructor(private readonly view: EditorView) {
                 this.view.dom.addEventListener('pointerdown', this.onPointerDown, true);
                 this.view.dom.addEventListener('contextmenu', this.onContextMenu, true);
+                this.view.dom.addEventListener('focusin', this.onFocusIn, true);
             }
 
             update(update: ViewUpdate) {
@@ -657,13 +713,14 @@ function gestureShell(plugin: ObsidianDraggerHost): Extension {
                 this.view.dom.ownerDocument.body.classList.remove(DRAGGING_COPY_BODY_CLASS);
                 this.view.dom.removeEventListener('pointerdown', this.onPointerDown, true);
                 this.view.dom.removeEventListener('contextmenu', this.onContextMenu, true);
+                this.view.dom.removeEventListener('focusin', this.onFocusIn, true);
             }
 
             consume(outputs: PipelineResult['outputs']) {
                 for (const output of outputs) {
                     if (output.type === 'state_changed') {
                         const t = output.state.type;
-                        this.setLock(t !== 'idle');
+                        this.setLock(t === 'ready_to_drag' || t === 'dragging' || t === 'selecting');
                         this.view.dom.ownerDocument.body.classList.toggle(DRAGGING_BODY_CLASS, t === 'dragging');
                         if (t !== 'dragging') {
                             this.view.dom.ownerDocument.body.classList.remove(DRAGGING_COPY_BODY_CLASS);
