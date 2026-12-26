@@ -131,6 +131,8 @@ export const en: ZhCnStrings = {
     disableMobileDragModeAfterDropDesc: 'On mobile, automatically exit drag mode after a block is moved successfully',
     mobileTextLongPressDrag: 'Mobile text long-press drag',
     mobileTextLongPressDragDesc:
-        'On mobile, long-press a text line or rendered block content to drag the current block directly without using the left handle',
+        'On mobile, with drag mode enabled, long-press a text line or rendered block content to drag the current block directly without using the left handle',
+    mobileDragModeEnabled: 'Drag mode enabled',
+    mobileDragModeDisabled: 'Drag mode disabled',
     optionMobileDragModeToggleViewAction: 'View actions',
 };

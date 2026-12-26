@@ -272,7 +272,7 @@ export default class DragNDropPlugin extends Plugin {
     }
 
     private getMobileDragModeActionTitle(): string {
-        return this.mobileDragModeEnabled ? 'Drag mode enabled' : 'Drag mode disabled';
+        return this.mobileDragModeEnabled ? t().mobileDragModeEnabled : t().mobileDragModeDisabled;
     }
 
     private isMobileDragModeToggleEnabled(): boolean {

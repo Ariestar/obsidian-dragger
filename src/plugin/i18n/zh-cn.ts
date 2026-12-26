@@ -134,7 +134,9 @@ export const zhCn = {
     disableMobileDragModeAfterDrop: '移动后关闭拖拽模式',
     disableMobileDragModeAfterDropDesc: '开启后，移动端每次成功移动文本块后会自动退出拖拽模式',
     mobileTextLongPressDrag: '移动端文本长按拖拽',
-    mobileTextLongPressDragDesc: '移动端在文本整行或块内容区域长按可直接拖拽当前块，无需左侧手柄',
+    mobileTextLongPressDragDesc: '移动端开启拖拽模式后，可在文本整行或块内容区域长按直接拖拽当前块，无需左侧手柄',
+    mobileDragModeEnabled: '拖拽模式已开启',
+    mobileDragModeDisabled: '拖拽模式已关闭',
     optionMobileDragModeToggleViewAction: '视图操作栏',
 };
 
